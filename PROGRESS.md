@@ -112,8 +112,20 @@ Discussed Phase 3 (the only remaining item in SPEC — experimental in-app video
 
 **The app is content-complete against SPEC.md as of 2026-08-02** (Phases 1 and 2 fully built, tested, and on-phone confirmed; Phase 3 deferred by choice, not blocked). Revisit Phase 3 anytime the owner wants it.
 
+## Hosting on GitHub Pages — in progress, paused (2026-08-02)
+
+The owner asked to host the app on GitHub Pages. Current exact state, so this can be picked up in any future session without re-deriving it:
+
+- **Local git repo: done.** `git init` run in the project folder. A `.gitignore` was added (excludes `.claude/` — Claude Code's local permission-settings folder, not part of the app — plus generic `.DS_Store`/`Thumbs.db` OS junk). All 26 project files are committed in one initial commit (`Initial commit: Kanha Chat Studio (Phases 1 and 2 complete)`, commit `78ead33` on branch `main`).
+- **Remote configured: done.** `git remote add origin https://github.com/ArijitCodesGit/kanha-chat-studio.git` has been run. The empty GitHub repository itself was already created by the owner (public, as required for free GitHub Pages).
+- **Push: blocked, not done.** `git push -u origin main` failed with a 403 — this computer's saved Windows Git Credential Manager login is for a *different* GitHub account (`IamArijit83`), which doesn't have permission to push to `ArijitCodesGit/kanha-chat-studio`. Nothing was force-cleared or overwritten; the owner asked to pause here rather than clear the cached credential immediately.
+- **GitHub Pages itself has not been enabled yet** (Settings → Pages step from README.md §1) — that comes after the push succeeds.
+
+**To resume:** either (a) sign into the `ArijitCodesGit` account when the browser credential prompt appears on the next `git push` attempt, or (b) first clear the stale cached credential for `github.com` in Windows Credential Manager (Control Panel → Credential Manager → Windows Credentials, or via `git credential reject`) so the next push prompts fresh, then run `git push -u origin main` again. After a successful push, the remaining step is turning on GitHub Pages in the repo's Settings (README.md §1, step 4) to get the live URL.
+
 ## Next
-- Nothing pending. Available for bug reports, polish requests, or a future Phase 3 request whenever the owner wants it.
+- Resume the GitHub Pages push whenever the owner is ready (see exact resume steps above).
+- Otherwise, available for bug reports, polish requests, or a future Phase 3 request whenever the owner wants it.
 
 ## Open bugs
 - None known.
