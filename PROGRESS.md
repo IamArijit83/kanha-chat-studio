@@ -1,0 +1,143 @@
+# PROGRESS.md — Kanha Chat Studio
+
+## Done (Phase 1 build complete, awaiting phone testing)
+- **Data layer** (`js/storage.js`): saves Cast/Chats/Scripts/Settings automatically, recovers gracefully from corrupted saved data, seeds a default "Montu" Self contact on first run, Export/Import round-trip.
+- **Original icon set** (`js/icons.js`) and app icon (`icons/icon.svg`) — all inline SVG, nothing copied.
+- **ChatScript parser + validator** (`js/parser.js`): `@chat`, `@self`, `@time`, `@battery`, `@speed` header lines; `NAME: text`, `[pause]`, `[typing]`, `[notype]`, `[seen]`, `[delivered]`, `[status]`, `[date]` body lines. Line-numbered, plain-language errors for typos, unknown speakers/chats, and not-yet-built Phase 2 directives.
+- **Timeline compiler** (`js/timeline.js`): validated script → exact timed event list, seeded jitter for identical retakes, auto-read rule, tick lifecycle.
+- **Automated test suite**: `node tests.js` → **13/13 passing** (verified for real on 2026-07-31 after installing Node.js; 2 more added same day for the tick-timing bugfix below). `tests.html` gives the same results with zero setup in any browser.
+- **Cast tab** (`js/cast.js`): add/edit/delete, avatar = morpankh icon / emoji / uploaded photo (auto-resized).
+- **Chats tab** (`js/chats.js`): Self picker, one-to-one chat creation, wallpaper choice (pattern/plain/solid colors).
+- **Scripts tab** (`js/scripts.js`): list, editor, Validate (line-numbered results), Preview (contained, 0.5×–2× speed), Perform trigger.
+- **Stage playback engine** (`js/stage.js`) + **synthesized sounds** (`js/sound.js`, pure Web Audio, nothing sampled): keyboard typing with key-pulses, send ripple, bubble-in animation, tick lifecycle (single→double→read), typing indicator, both themes (Morpankh default, Classic Green).
+- **Performance Mode** (`js/performance.js`): fullscreen + wake lock, 3-2-1 countdown, touch/scroll/zoom/context-menu blocked during playback, Fill/Frame 9:16 fit modes, take-complete bar, triple-tap exit.
+- **Settings tab** (`js/settings.js`): app name, theme, speed, volume + per-sound toggles, fake clock/battery/network, fit mode, tick accent color, stage text size, Export/Import, double-confirmed Reset.
+- **PWA** (`manifest.json`, `sw.js`): installable, caches all app files for offline use.
+- **Docs**: `README.md` (hosting, installing, recording workflow, full ChatScript reference, backup/restore), `ASSUMPTIONS.md` (every default logged).
+
+## First phone-test round (2026-07-31) — 3 issues found and fixed
+
+The owner tested Preview and full Perform ▶ mode on their Android phone. Three things came back:
+
+1. **Fixed — layout bug:** In Performance Mode, the composer (input bar) floated mid-screen with an empty theme-colored gap below it, and in Frame 9:16 mode the letterbox bars weren't reliably near-black. Root cause: the on-screen keyboard was hidden with `transform: translateY(100%)`, which moves an element visually but does **not** remove its reserved space from the page layout — so the hidden keyboard was still pushing everything above it up, leaving a colored gap where it used to be. Fixed by switching the keyboard's show/hide to a `max-height` collapse (`js`/CSS: `styles.css`), so it truly takes zero space when hidden. Also removed a redundant nested "stage" wrapper in `js/performance.js` that could make the fullscreen frame's letterboxing fragile — there's now exactly one element responsible for the stage frame and its black background.
+2. **Fixed — state bug:** After a take finished, the header could stay stuck on "typing…" instead of reverting to online/last-seen. `js/stage.js` didn't do anything when a typing indicator ended. Now the Stage remembers the last real presence state (defaulting to "online", updated by any `[status]` line) and restores it the moment typing ends.
+3. **Verified, not a bug — design lock confirmed:** Gold double-tick-for-read in Morpankh and blue in Classic Green were already correct and untouched. Added two new automated tests (`tests-core.js`) that pin down the exact tick-lifecycle timing math (single ~0.2s after send, double ~0.9s after send, both scaling correctly with the speed multiplier) so this can't silently regress later. Full suite: **13/13 passing**.
+
+## Second phone-test round (2026-07-31) — T14/T17 passed, one more bug found and fixed
+
+Ran the stress tests (T14, T15) and the network-purity check (T17):
+
+- **T14 passed** — a 100-message script played smoothly with no stutter.
+- **T17 passed** — DevTools Network tab confirmed zero external requests once loaded.
+- **T15 — bug found and fixed:** restarting a take that had already finished left every message's ticks stuck single and colorless for the rest of that chat. Root cause: `Stage.play()` reset its internal tick-tracking but never cleared the old chat bubbles from the page — so a restart appended a *second* set of bubbles with the same message IDs on top of the old ones, and every tick update was landing on the invisible, leftover first copy instead of the one on screen. Fixed in `js/stage.js`: every `play()` call now fully wipes the chat body and resets tick/presence/keyboard state first, so every take (first or repeated) starts from an identical clean slate — matching the "identical retakes" requirement, not just the tick display.
+
+Two polish items also done:
+- Added an inline SVG data-URI favicon (the morpankh mark) to `index.html`, so Chrome no longer makes an automatic `/favicon.ico` request.
+- Audited for stray debug logging: there are no `console.log` calls anywhere in the app. Only two `console.warn`/`console.error` calls exist (`js/storage.js` for corrupted saved-data recovery, `js/app.js` for the global error handler) — both fire only when something has actually gone wrong, and both are already mirrored by a user-facing toast message, so they're silent during normal use. Left in place since they help diagnose a real bug report (like this session's); can remove on request.
+
+## Third phone-test round (2026-08-01) — the previous T15 fix was incomplete
+
+The owner re-tested restart/replay and found the same family of bug still happening: after a take ended and a new run started, the *previous* run's bubbles (e.g. messages 48–50 at 9:06 PM from a 100-message test) stayed on screen with the new run's messages (1–3 at 9:04 PM) appended below them — timestamps visibly going backwards — and outgoing ticks in the new run froze at grey/single because auto-read never fired.
+
+The first T15 fix (clearing `body.innerHTML` and tick state in `play()`) was correct as far as it went, but incomplete — it didn't reset everything a fresh run needs. Fixed in `js/stage.js`, `play()` now also:
+- Resets the visible status-bar clock/battery **immediately** to the script's `@time`/`@battery` (previously this only updated whenever the timeline's `init` event happened to be replayed, one animation frame later — leaving a one-frame window where stale numbers could show, or worse, that frame's paint could be what the owner was actually screenshotting/recording).
+- Resets scroll position to the top of the chat body.
+- Cancels any pending UI timers left over from the previous run (the presence-text fade timeout, key-pulse/send-ripple cleanup timeouts) so a late-firing timeout from run 1 can never touch run 2's DOM.
+
+Also added a regression guard at the data layer: a new automated test compiles the same script twice in a row (simulating consecutive runs) and asserts the second run has exactly one run's worth of messages (not doubled), the clock resets correctly to `@time`, tick events actually fire, and both runs produce the same deterministic message IDs — so this class of bug can't silently reappear. Suite is now **13/13 passing**.
+
+**Extended definition of T15** (per owner's request): 10 consecutive restarts must show **zero** leftover bubbles from any previous run, **zero** backwards/out-of-order timestamps, and the tick lifecycle (single ~0.2s → double ~0.9s → gold/blue on read) must behave identically on run 2, run 3, ... run 10 — not just run 1.
+
+**Important — please clear cache again before re-testing.** The app caches its files for offline use, so your phone may still be running the pre-fix version from the last cache-clear. Same steps as before: Chrome menu → Settings → Privacy and security → Clear browsing data → time range "Last hour" → check only "Cached images and files" → Clear data → reopen the app fresh.
+
+## Phase 2 build (2026-08-02) — groups, voice notes, images, deleted/system messages
+
+Built all six planned stages in order:
+
+1. **Groups in the Chats tab** (`js/chats.js`): chat creation now has a "One-to-one" / "Group" type picker. Groups pick 2+ other cast members (Self is always an implicit member), need a name, and get their own avatar (morpankh icon / emoji / photo — same picker pattern as Cast, reused via `KC.Cast.resizeImage`/`KC.Cast.PRESET_EMOJI`).
+2. **`@group` scripting** (`js/parser.js`): `@group <Name>` now actually resolves against group chats instead of always failing. Added a check that a script can't use both `@chat` and `@group`. **Sender colors + mini avatars** (`js/stage.js`): each group member's name gets a stable color (hashed from their name) and a small avatar next to their incoming bubbles. **`[system]`** messages render as centered gray chips, same visual family as `[date]`.
+3. **Media Bin** (`js/storage.js` + `js/scripts.js`): a real IndexedDB-backed store for uploaded audio/image files, with an upload/list/delete panel in the Scripts editor. Export/Import now includes media (as base64) so backups stay complete, with a size warning if the backup gets large.
+4–6. **`[voicenote]`, `[image]`, `[deleted]`**: parser validates the named speaker and (for voicenote/image) that the filename actually exists in the Media Bin, failing Validate with a line number if not. All three share the same send/receive/typing/tick mechanics as regular messages (refactored into one `emitTurn` function in `js/timeline.js` so this logic isn't duplicated four times). Voice notes show a play button + waveform + duration and genuinely decode and play the uploaded audio through the same shared Web Audio context (so screen recording captures it); images show the uploaded picture with an optional caption; deleted messages show the italic "This message was deleted" bubble.
+
+Also closed a gap the new voice-note feature could have reopened: any playing voice-note audio now gets stopped whenever a take restarts or the Stage is torn down (`KC.Sound.stopAllMedia()`), consistent with the T15 restart-cleanup fix from Phase 1.
+
+Automated suite: **18/18 passing**, including new tests for group scripts (SPEC's Sample B), `[system]`, missing-media validation, and voicenote/image/deleted compiling correctly.
+
+## Phase 2 phone-test round (2026-08-02) — voice note polish + validator UX
+
+Voice notes and images tested fine, but two polish issues came back, plus a validator improvement request:
+
+1. **Fixed — voice note playback speed.** The audio always played at normal speed regardless of the script's own `@speed`, the global Settings speed, or the Preview speed slider — so a voice note could feel out of sync with a sped-up or slowed-down take. `js/sound.js`'s `playBuffer` now accepts a playback rate; `js/stage.js` computes it as the compiled script speed × the current Preview/Perform rate and applies it to the audio, and the displayed duration label reflects the same adjusted length. (Tradeoff worth knowing: this is a simple rate change, so pitch shifts slightly at non-1× speeds too — same tradeoff real voice-note scrubbing has. True pitch-preserving time-stretch is out of scope.)
+2. **Fixed — static waveform.** The waveform bars were purely decorative and never moved. They now sweep from unplayed to "played" (dimmer to full opacity) in step with actual playback progress, timed against the same speed-adjusted duration from fix #1, so the animation always finishes exactly when the audio does — on first auto-play and on manual replay taps.
+3. **Validator UX improvement:** `@chat`/`@group` naming something that exists but is the wrong type now says so directly instead of just "not found" — e.g. `@chat Sharma Parivaar` (a group) now says `"Sharma Parivaar" is a group — use @group instead of @chat.` And when a name doesn't match anything at all, the error now lists every chat/group name that *does* exist, so there's no need to alt-tab to the Chats tab just to check spelling.
+
+Also cleaned up a small leak risk while fixing the waveform animation: any voice-note's progress animation now stops itself whenever a take restarts or the Stage tears down (same cleanup pass as the tick-timer fixes from Phase 1's T15 work), so a lingering animation loop can never bleed into a new run.
+
+Automated suite: **21/21 passing** — 3 new parser tests for the wrong-type/unknown-name validator messages.
+
+## Phase 2 voice-note polish round 2 (2026-08-02)
+
+Everything above tested fine, but two more voice-note requests came back:
+
+1. **Fixed — the next beat now waits for the voice note to actually finish (+1s).** Previously the timeline advanced to the next line using the same generic "how long would this take to type" logic as a text message, completely decoupled from how long the real uploaded clip actually is — so a reply could start playing before (or right as) the voice note finished. Now: when you upload audio to the Media Bin, its real duration gets decoded and stored once (`js/storage.js`), and `js/timeline.js` holds the timeline at a `[voicenote]` beat for that clip's actual (speed-adjusted) length plus a 1-second buffer before letting anything else happen — for both an outgoing and an incoming voice note. If a duration can't be determined for some reason, it falls back to the old generic pacing rather than blocking forever.
+2. **Fixed — the play button now animates and shows real play/pause state.** It previously just sat there as a static play icon with no feedback. It now: gives a quick tap animation on press (same visual language as the message send button), swaps to a pause icon while the clip is playing, and genuinely pauses/resumes from where you left off (not just replay-from-start) — tapping again picks up exactly where it stopped, waveform included. While fixing this, found and fixed a small pre-existing bug: the icon inside the button was never actually sized down as intended (a CSS mismatch meant it rendered oversized, filling the whole button) — it's now the intended smaller centered icon.
+
+Automated suite: **22/22 passing** — added a test confirming a known voice-note duration produces a noticeably longer, correctly-sized gap before the next beat than the generic fallback does.
+
+**Confirmed working on-device 2026-08-02** — voice-note timing (waits for the real clip + 1s) and the play/pause button (animation, icon swap, true pause/resume) all tested "perfectly."
+
+## Phase 2 status: core build confirmed done
+
+All six planned Phase 2 stages (groups, `@group` scripting + sender colors + `[system]`, Media Bin, `[voicenote]`, `[image]`, `[deleted]`) are built, tested with 22/22 automated tests passing, and confirmed working on the owner's phone across three rounds of real-device testing and fixes.
+
+## Cinematic opening — `@open list` (2026-08-02)
+
+The owner said yes to building the last optional Phase 2 item. `@open list` at the top of a script now:
+
+- Parses as a new header setting (`js/parser.js`) — only `list` is a recognized value for now, anything else fails Validate with a clear message.
+- Shows a fake "all chats" list screen first (`js/stage.js`'s new `showOpeningList`): every chat the owner has configured, each with its avatar and name, and the *target* chat (the one this script is bound to) shown bold with an unread badge and "New message" preview. After a beat, that row highlights like a tap, the whole screen fades out, and the real performance begins underneath exactly as it would without `@open list`.
+- Works identically in **Preview** and **Perform ▶**, and replays on every restart (not just the first run), consistent with "identical retakes."
+
+No new UI needed in the Chats/Scripts tabs for this — it's purely a script header line, matching how `@time`/`@battery`/`@speed` already work.
+
+Automated suite: **23/23 passing** — added a test for `@open list` parsing (valid) and rejecting unrecognized `@open` values.
+
+**Phase 2 is fully complete and confirmed on-device (2026-08-02).** Tested with a real multi-feature script ("Goa Plan 2026"): `@open list` opening screen showed all real configured chats with the correct unread badge and tapped through cleanly; the group performance showed `[system]` chips, the `[date]` chip, sender colors + mini avatars, correct auto-read tick behavior, `[typing]`, `[seen]`, `[status]`, `[delivered]`, and `[deleted]` all working — in both Preview and Perform ▶. Owner confirmed "all worked good."
+
+Every item from SPEC's Phase 2 list is now built, automated-tested (23/23), and on-phone confirmed.
+
+## Phase 3 — deferred by owner's choice (2026-08-02)
+
+Discussed Phase 3 (the only remaining item in SPEC — experimental in-app video export via offscreen canvas + `MediaRecorder`, letting the app produce a downloadable video instead of relying on the phone's screen recorder). Owner's phone screen recorder already works well and is what this whole build has been tested against, so **Phase 3 is intentionally not being built for now**. Nothing is missing for the owner's actual workflow by skipping it — it was always an optional convenience layer, not a required capability.
+
+**The app is content-complete against SPEC.md as of 2026-08-02** (Phases 1 and 2 fully built, tested, and on-phone confirmed; Phase 3 deferred by choice, not blocked). Revisit Phase 3 anytime the owner wants it.
+
+## Next
+- Nothing pending. Available for bug reports, polish requests, or a future Phase 3 request whenever the owner wants it.
+
+## Open bugs
+- None known.
+
+## T1–T17 phone checklist (tick these off with the owner, one at a time)
+1. [x] T1 — A script with `[pasue 2]` (typo) fails Validate with the correct line number and a plain message. — confirmed 2026-07-31
+2. [x] T2 — A message from an unknown character name fails Validate with the correct line number. — confirmed 2026-07-31
+3. [x] T3 — The sample script (Cast: Montu + Kanha, Chat: "Kanha") plays start to finish in the correct order, no visible glitches, no console errors. — confirmed 2026-07-31
+4. [x] T4 — `[pause 2.5]` feels like a real 2.5-second beat (not obviously off). — confirmed 2026-07-31 (during initial Preview pass)
+5. [x] T5 — Tick lifecycle looks right: single tick shortly after sending, double tick soon after, color change on read. — confirmed 2026-07-31, after the tick-timing bugfix round
+6. [x] T6 — `[seen]` flips ticks to read-colored with nobody replying. — confirmed 2026-07-31
+7. [x] T7 — Sent ticks flip to read the instant the other person's "typing…" appears. — confirmed 2026-07-31
+8. [x] T8 — Hindi/Devanagari text and emoji display correctly in bubbles, the input field, and while "typing". — confirmed 2026-07-31
+9. [x] T9 — A long message (300+ characters) wraps neatly; the chat auto-scrolls to keep the latest message in view. — confirmed 2026-07-31
+10. [x] T10 — Perform ▶ hides the browser/system bars fully; the screen doesn't sleep mid-take; random taps during playback do nothing. — confirmed 2026-07-31, after the layout bugfix round
+11. [x] T11 — No sound plays before the countdown finishes; all sounds work after; the mute/volume controls in Settings work. — confirmed 2026-07-31
+12. [x] T12 — Close the browser tab mid-edit and reopen — your script/cast/chat edits are still there. — confirmed 2026-07-31
+13. [x] T13 — Settings → Export, then Reset app, then Import the file back — everything is exactly as it was. — confirmed 2026-07-31
+14. [x] T14 — A long script (~100 messages) plays smoothly with no stutter. — confirmed 2026-07-31
+15. [x] T15 — Restart the same take 10 times in a row — no slowdown, no doubled-up sounds, no leftover bubbles from a previous run, no backwards timestamps, tick lifecycle correct on every run. — confirmed 2026-08-01, after the second (thorough) fix and a cache clear
+16. [x] T16 — Install the app to the home screen, turn on airplane mode, open it from the home screen — it fully works. — confirmed 2026-07-31
+17. [x] T17 — DevTools Network tab shows zero requests during normal use after the initial load. — confirmed 2026-07-31 (all requests to own local server, zero external domains)
+
+**All 17 acceptance tests confirmed. Phase 1's on-phone checklist is fully green.**
+
+## Decisions log
+See `ASSUMPTIONS.md` for every default/judgment call made along the way.

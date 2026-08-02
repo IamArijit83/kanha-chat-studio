@@ -1,0 +1,55 @@
+# ASSUMPTIONS.md — every default chosen while building Kanha Chat Studio
+
+This file lists every "I'll just pick something sensible" decision made while building, per CLAUDE.md/SPEC.md Section 11. The owner confirmed on 2026-07-31 that SPEC.md's stated defaults are fine to start with, and that any additional judgment calls below should simply be logged here rather than asked about individually.
+
+## Confirmed SPEC defaults (no change)
+- App display name: **"Kanha Chat"**.
+- Default "Self" character name: **"Montu"**.
+- Theme 1 "Morpankh" is the default theme.
+- Sample A (the 1:1 script in SPEC.md §5) is the primary test fixture for the parser/timeline test suite and for the owner's first on-phone test.
+
+## Judgment calls made while building Phase 1
+
+**First-run seeding.** On first launch with no saved contacts, the app auto-creates one contact named "Montu" (avatar: morpankh icon) and marks them as Self. This satisfies "default Self name Montu" without forcing the owner through a setup wizard before they can do anything.
+
+**Media Bin deferred to Phase 2.** SPEC.md §3 mentions a Media Bin (upload audio/image) as part of the Scripts tab, but the only ChatScript directives that use it (`[voicenote]`, `[image]`) are explicitly Phase 2. Per the "no placeholder UI for unbuilt features" rule (§10, §12), Phase 1 does not show a Media Bin — it would have nothing to do yet. It will appear when Phase 2 adds those directives.
+
+**How a script gets bound to a chat.** The data model stores `chatId` directly on each script record (§4), separate from the `@chat` line inside the script text. Phase 1 resolves this as: you pick the chat when you create the script in the Scripts tab (this sets `chatId`), and the script's own `@chat <Name>` line must name that same chat — if they disagree, Validate fails with a plain message telling you to fix one or the other. This keeps one single source of truth while still honoring `@chat` as a required, checked header line.
+
+**`@group` in Phase 1.** Since groups were Phase 2, a script that used `@group` in Phase 1 failed validation with a friendly "not available yet" message rather than being silently ignored. (Superseded in Phase 2 — see below — `@group` now works for real.)
+
+**Comment lines.** Only a line whose *first* character is `#` is treated as a comment (whole-line comments only, matching SPEC's wording "`#` starts a comment line"). There is no inline/trailing `#` comment support.
+
+**Message line splitting.** `NAME: message text` splits on the *first* colon only, so message text itself may freely contain colons (e.g. times, URLs) without breaking parsing.
+
+**Fake clock advance rate.** SPEC says bubble timestamps "follow the fake clock, which advances realistically" but doesn't give a rate. Phase 1 advances the fake clock by 1 minute per 45 seconds of real performance time. This is a pure cosmetic pacing choice and easy to retune later if it looks off on your phone.
+
+**Seeded jitter.** The per-character typing jitter (±10% around 9 chars/sec) is seeded from a hash of the script's own text, so the same script always "takes" identically — required by §10 ("Seeded jitter → identical takes for identical scripts") and tested automatically.
+
+**Tick lifecycle when two triggers overlap.** If a forced event ([delivered]/[seen]/auto-read) and the default +0.9s double-tick both target the same message, both get "scheduled" in the timeline, but the Stage only ever moves a tick forward through single → double → read, never backward. So if a message is read before its default double-tick time arrives, the late default event is silently a no-op. This avoids needing complex cancellation bookkeeping while always ending in the visually correct state.
+
+**Speed multiplier scope.** A script's own `@speed` line overrides the Settings global speed multiplier for that script only; if absent, the global Settings speed is used.
+
+**Node.js.** Not installed on the owner's computer at Phase 1 start; installed mid-session on 2026-07-31 after a step-by-step walkthrough. `node tests.js` now runs for real alongside `tests.html` (zero-setup, runs in any browser) as a second way to see the same results.
+
+## Judgment calls made while building Phase 2
+
+**Group size.** No maximum enforced (owner confirmed 2026-08-01) — a group can have as many members as there are other cast members. A minimum of 2 *other* members is required to create a group (fewer than that, it's really just a 1:1 chat — use "One-to-one" instead).
+
+**Group avatar picker.** Reuses the exact same three options as a Cast member's avatar (morpankh icon / emoji / uploaded photo), just with a different default emoji preset list (👥🎉🏠🎓💬⭐ instead of Cast's expression emoji) since a group's avatar represents the group as a whole, not a person.
+
+**Non-text "typing" duration.** `[voicenote]`, `[image]`, and `[deleted]` beats don't have message text to measure a typing duration from (the normal formula is `chars × 0.055s`). These default to a fixed 1.2 seconds of typing indicator when incoming (still overridable with `[typing]`/`[notype]` like any other beat), and a fixed 0.6-second "compose" pause instead of letter-by-letter keyboard animation when sent by Self (since there's nothing to visibly type for a voice note, photo, or a deleted-message placeholder).
+
+**`[deleted]` semantics.** Per SPEC's wording ("italic bubble from that sender"), this creates a *new* bubble that appears as an already-deleted placeholder — it does not retroactively edit an earlier real message. It goes through the exact same send/receive/tick mechanics as a normal message (so an outgoing "deleted" bubble still gets ticks, for consistency), since SPEC doesn't say otherwise.
+
+**Media Bin scope.** One single, app-wide bin (matching the data model in SPEC §4 — a flat `filename → blob` store), not a separate bin per script. Upload it once from any script's editor, reference it by filename from any script. Filenames must be unique; uploading a file with a name that already exists asks to confirm replacing it.
+
+**Media validation is synchronous by design.** Checking a script for a missing `[voicenote]`/`[image]` file needs to know what's in the (async) IndexedDB Media Bin, but the parser itself stays a plain synchronous function (easier to test, matches how it already worked in Phase 1). The Scripts tab fetches the current list of filenames first, then calls the parser with that list — so `Parser.validate()` always needs a `mediaFilenames` list in its context to know what exists; passing none is treated the same as an empty Media Bin.
+
+**Real audio, shared context.** Voice notes decode and play through the exact same Web Audio context as every synthesized sound (send/receive/key-tick), per SPEC §8 — not a separate `<audio>` element — so a phone's "internal audio" screen recording captures them identically to everything else, and the master volume/mute controls apply to them too.
+
+**Export format version bump.** Backups now include media as base64 (`_version: 2` in the exported JSON) since Phase 2 added the Media Bin. Old Phase-1 backups (no `media` field) still import fine — any backup missing a `media` array is treated as having no media to restore.
+
+**Voice note playback speed.** Matched to the take's overall speed (script `@speed` × Preview/Perform speed) using the Web Audio node's native `playbackRate`, per the owner's 2026-08-02 request. This is a simple rate change, not true time-stretching, so pitch shifts slightly at anything other than 1× — the same tradeoff you'd get manually scrubbing a voice note's speed in a real messenger app. True pitch-preserving stretch would need much more processing and is out of scope unless it turns out to matter in practice.
+
+**`@open list` opening screen contents.** Shows every chat the owner has configured (not just a curated subset) so it looks like a real, lived-in chats list rather than an obviously fake one-item screen. Non-target chats show a generic "Tap to open" subtitle (there's no real conversation history to preview for a chat this particular script isn't about); the target chat shows "New message" with an unread badge, matching a real cold-open. Timing (≈1.6s look at the list → ≈0.2s tap highlight → 0.3s fade) is a first-pass pacing choice, easy to retune if it feels rushed or slow on the phone. It replays identically on every restart of the same take, matching the "identical retakes" rule.

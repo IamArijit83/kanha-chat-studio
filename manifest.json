@@ -1,0 +1,15 @@
+{
+  "name": "Kanha Chat",
+  "short_name": "Kanha Chat",
+  "description": "A performance stage for scripted chat-fiction videos.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f4a45",
+  "theme_color": "#0f4a45",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "512x512", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icons/icon.svg", "sizes": "512x512", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}
