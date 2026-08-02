@@ -5,6 +5,7 @@ KC.Scripts = (function () {
   let saveTimer = null;
   let previewStage = null;
   let previewRate = 1;
+  let backupBannerDismissed = false;
 
   function chatById(id) { return KC.state.chats.find(c => c.id === id); }
 
@@ -15,7 +16,8 @@ KC.Scripts = (function () {
       chats: KC.state.chats,
       settings: KC.state.settings,
       expectedChatId: script.chatId,
-      mediaFilenames: mediaList.map(m => m.filename)
+      mediaFilenames: mediaList.map(m => m.filename),
+      registerLintContactId: KC.state.settings.disciplinedVoiceId || null
     };
   }
 
@@ -67,6 +69,20 @@ KC.Scripts = (function () {
     });
   }
 
+  function duplicateScript(script) {
+    const copy = {
+      id: KC.Storage.uid('s'),
+      title: script.title + ' (copy)',
+      chatId: script.chatId,
+      text: script.text,
+      updatedAt: new Date().toISOString()
+    };
+    KC.state.scripts.push(copy);
+    KC.persist();
+    KC.toast('Duplicated "' + script.title + '".');
+    render();
+  }
+
   function scheduleSave(script) {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
@@ -75,22 +91,128 @@ KC.Scripts = (function () {
     }, 500);
   }
 
-  function renderValidation(panel, result) {
+  function renderValidation(panel, result, dismissedKeys, onDismissWarning) {
     const box = panel.querySelector('#validate-result');
     if (!result) { box.innerHTML = ''; return; }
-    if (result.valid) {
-      box.innerHTML = '<div class="validation-ok">✓ Looks good — no errors found.</div>';
-    } else {
-      box.innerHTML = '<ul class="validation-errors">' +
+    let html = result.valid
+      ? '<div class="validation-ok">✓ Looks good — no errors found.</div>'
+      : '<ul class="validation-errors">' +
         result.errors.map(e => '<li><span class="ln">Line ' + (e.line || '?') + '</span>' + escapeHtml(e.message) + '</li>').join('') +
         '</ul>';
+
+    const visibleWarnings = (result.warnings || []).filter(w => !dismissedKeys.has(w.line + ':' + w.message));
+    if (visibleWarnings.length) {
+      html += '<ul class="validation-warnings">' +
+        visibleWarnings.map(w =>
+          '<li data-key="' + escapeHtml(w.line + ':' + w.message) + '"><span class="ln">Line ' + w.line + '</span><span class="msg">' + escapeHtml(w.message) + '</span>' +
+          '<button class="dismiss-warn">' + KC.Icons.close + '</button></li>'
+        ).join('') +
+        '</ul>';
     }
+    box.innerHTML = html;
+    box.querySelectorAll('.dismiss-warn').forEach(btn => {
+      btn.onclick = () => onDismissWarning(btn.parentElement.getAttribute('data-key'));
+    });
   }
 
   async function runValidate(script) {
     const ctx = await buildContext(script);
     const result = KC.Parser.validate(script.text, ctx);
     return result;
+  }
+
+  const SHORTS_LIMIT_MS = 60000;
+  const BEAT_TYPES = ['message', 'voicenote', 'image', 'deleted'];
+
+  async function computeStats(validated) {
+    const mediaDurations = await KC.Storage.media.durations();
+    const tl = KC.Timeline.compile(validated, {
+      speed: KC.state.settings.speed,
+      battery: KC.state.settings.battery,
+      clock: KC.state.settings.clock,
+      network: KC.state.settings.network,
+      appName: KC.state.settings.appName,
+      mediaDurations
+    });
+    const messageCount = validated.statements.filter(s => BEAT_TYPES.includes(s.type)).length;
+    const contactsById = {};
+    KC.state.contacts.forEach(c => { contactsById[c.id] = c; });
+    return { tl, messageCount, contactsById, selfName: validated.selfContact.name };
+  }
+
+  function formatRuntime(seconds) {
+    const m = Math.floor(seconds / 60);
+    const s = (seconds % 60).toFixed(1);
+    return m > 0 ? m + 'm ' + s + 's' : s + 's';
+  }
+
+  function formatCueTime(ms) {
+    const totalSeconds = ms / 1000;
+    const m = Math.floor(totalSeconds / 60);
+    const s = (totalSeconds % 60).toFixed(1).padStart(4, '0');
+    return m + ':' + s;
+  }
+
+  function buildCueSheet(stats) {
+    const { tl, contactsById, selfName } = stats;
+    const perSenderCount = {};
+    const lines = [];
+    let lastReadT = null;
+    tl.events.forEach(ev => {
+      if (ev.type === 'bubble-in') {
+        const senderName = ev.dir === 'out' ? selfName : ((contactsById[ev.who] && contactsById[ev.who].name) || ev.who);
+        perSenderCount[senderName] = (perSenderCount[senderName] || 0) + 1;
+        lines.push({ t: ev.t, text: senderName + ' msg ' + perSenderCount[senderName] });
+      } else if (ev.type === 'tick' && ev.state === 'read') {
+        if (lastReadT === ev.t) return;
+        lastReadT = ev.t;
+        lines.push({ t: ev.t, text: '[seen]' });
+      } else if (ev.type === 'date') {
+        lines.push({ t: ev.t, text: '[date ' + ev.text + ']' });
+      } else if (ev.type === 'system') {
+        lines.push({ t: ev.t, text: '[system ' + ev.text + ']' });
+      } else if (ev.type === 'status') {
+        const name = (contactsById[ev.who] && contactsById[ev.who].name) || ev.who;
+        lines.push({ t: ev.t, text: '[status ' + name + ' ' + ev.state + (ev.detail ? (' ' + ev.detail) : '') + ']' });
+      }
+    });
+    lines.sort((a, b) => a.t - b.t);
+    return lines.map(l => formatCueTime(l.t) + '  ' + l.text).join('\n');
+  }
+
+  async function copyCueSheet(stats) {
+    const text = buildCueSheet(stats);
+    try {
+      await navigator.clipboard.writeText(text);
+      KC.toast('Cue sheet copied to clipboard.');
+    } catch (e) {
+      const blob = new Blob([text], { type: 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'cue-sheet.txt';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      KC.toast('Couldn\'t access the clipboard — downloaded the cue sheet instead.', 'warn');
+    }
+  }
+
+  function renderStats(panel, stats) {
+    const box = panel.querySelector('#script-stats');
+    if (!box) return;
+    if (!stats) { box.innerHTML = ''; return; }
+    const seconds = stats.tl.durationMs / 1000;
+    const over60 = stats.tl.durationMs > SHORTS_LIMIT_MS;
+    box.innerHTML =
+      '<div class="stats-row' + (over60 ? ' warn' : '') + '">' +
+      '<span>⏱ ~' + formatRuntime(seconds) + '</span>' +
+      '<span>💬 ' + stats.messageCount + ' message' + (stats.messageCount === 1 ? '' : 's') + '</span>' +
+      '</div>' +
+      (over60 ? '<div class="stats-warn">Longer than 60s — over the YouTube Shorts/Reels limit.</div>' : '') +
+      '<button class="btn secondary block" id="btn-cuesheet" style="margin-top:8px;">Copy cue sheet</button>';
+    box.querySelector('#btn-cuesheet').onclick = () => copyCueSheet(stats);
   }
 
   function formatSize(bytes) {
@@ -181,6 +303,7 @@ KC.Scripts = (function () {
         sheet.querySelector('[data-act="close"]').onclick = closePreview;
         const frame = sheet.querySelector('#preview-frame');
         previewStage = KC.Stage.create(frame);
+        if (KC.state.settings.safeZoneOverlay) frame.appendChild(KC.SafeZone.buildOverlay());
 
         async function startTake() {
           const mediaDurations = await KC.Storage.media.durations();
@@ -246,19 +369,35 @@ KC.Scripts = (function () {
       '<button class="btn secondary" id="btn-preview" style="flex:1;" disabled>Preview</button>' +
       '<button class="btn" id="btn-perform" style="flex:1;" disabled>Perform ▶</button>' +
       '</div>' +
-      '<div id="validate-result"></div>';
+      '<div id="validate-result"></div>' +
+      '<div id="script-stats"></div>';
 
     const textarea = panel.querySelector('#script-text');
     textarea.value = script.text;
 
     let lastValidated = null;
+    let dismissedWarningKeys = new Set();
+
+    function redrawValidation() {
+      renderValidation(panel, lastValidated, dismissedWarningKeys, (key) => {
+        dismissedWarningKeys.add(key);
+        redrawValidation();
+      });
+    }
 
     async function reValidate() {
       const result = await runValidate(script);
       lastValidated = result;
-      renderValidation(panel, result);
+      dismissedWarningKeys = new Set();
+      redrawValidation();
       panel.querySelector('#btn-preview').disabled = !result.valid;
       panel.querySelector('#btn-perform').disabled = !result.valid;
+      if (result.valid) {
+        const stats = await computeStats(result);
+        renderStats(panel, stats);
+      } else {
+        renderStats(panel, null);
+      }
       return result;
     }
 
@@ -268,6 +407,8 @@ KC.Scripts = (function () {
       lastValidated = null;
       panel.querySelector('#btn-preview').disabled = true;
       panel.querySelector('#btn-perform').disabled = true;
+      renderStats(panel, null);
+      renderValidation(panel, null);
     };
 
     panel.querySelector('#back-to-list').onclick = () => { openScriptId = null; render(); };
@@ -298,12 +439,28 @@ KC.Scripts = (function () {
     }
 
     const scripts = KC.state.scripts;
+    const daysSince = KC.daysSince(KC.state.settings.lastBackupAt);
+    const needsBackup = daysSince === null || daysSince > 7;
+    const bannerHtml = (needsBackup && !backupBannerDismissed)
+      ? '<div class="reminder-banner"><span class="msg">' +
+        (daysSince === null ? 'You haven\'t backed up yet.' : 'It\'s been ' + daysSince + ' days since your last backup.') +
+        ' Your scripts only live on this device.</span>' +
+        '<button class="backup" id="banner-backup">Backup now</button>' +
+        '<button class="dismiss" id="banner-dismiss">' + KC.Icons.close + '</button></div>'
+      : '';
+
     panel.innerHTML =
+      bannerHtml +
       '<div class="section-title">Scripts (' + scripts.length + ')</div>' +
       (scripts.length === 0
         ? '<div class="empty-state">No scripts yet.<br>Write your first episode here.</div>'
         : '<ul id="scripts-list"></ul>') +
       '<button class="btn block" id="add-script" style="margin-top:10px;"><span class="icon">' + KC.Icons.plus + '</span> New script</button>';
+
+    if (bannerHtml) {
+      panel.querySelector('#banner-backup').onclick = () => KC.Settings.backupNow().then(render);
+      panel.querySelector('#banner-dismiss').onclick = () => { backupBannerDismissed = true; render(); };
+    }
 
     if (scripts.length) {
       const list = panel.querySelector('#scripts-list');
@@ -313,8 +470,10 @@ KC.Scripts = (function () {
         li.className = 'list-item';
         li.innerHTML =
           '<div class="avatar">' + KC.Icons.edit + '</div>' +
-          '<div class="meta"><div class="title">' + escapeHtml(s.title) + '</div><div class="sub">' + escapeHtml(chat ? chat.name : 'Chat missing') + '</div></div>';
-        li.onclick = () => openEditor(s.id);
+          '<div class="meta"><div class="title">' + escapeHtml(s.title) + '</div><div class="sub">' + escapeHtml(chat ? chat.name : 'Chat missing') + '</div></div>' +
+          '<div class="actions"><button data-duplicate><span class="icon">' + KC.Icons.duplicate + '</span></button></div>';
+        li.querySelector('[data-duplicate]').onclick = (e) => { e.stopPropagation(); duplicateScript(s); };
+        li.addEventListener('click', (e) => { if (!e.target.closest('[data-duplicate]')) openEditor(s.id); });
         list.appendChild(li);
       });
     }

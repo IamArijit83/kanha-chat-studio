@@ -52,8 +52,22 @@ KC.toast = function (message, level) {
   KC._toastTimer = setTimeout(() => { el.hidden = true; }, 3200);
 };
 
+KC.daysSince = function (isoString) {
+  if (!isoString) return null;
+  const then = new Date(isoString).getTime();
+  if (Number.isNaN(then)) return null;
+  return Math.max(0, Math.floor((Date.now() - then) / 86400000));
+};
+
+let autoBackupTimer = null;
 KC.persist = function () {
   KC.Storage.saveAll(KC.state);
+  if (KC.Storage.supportsFileSystemAccess()) {
+    clearTimeout(autoBackupTimer);
+    autoBackupTimer = setTimeout(() => {
+      KC.Storage.writeBackupToFolder(KC.state).catch(() => {});
+    }, 4000);
+  }
 };
 
 KC.App = (function () {
@@ -100,6 +114,26 @@ KC.App = (function () {
     }
   }
 
+  function showStorageNoticeIfNeeded() {
+    if (KC.state.settings.seenStorageNotice) return;
+    KC.UI.openSheet(
+      '<div class="sheet-header"><h2>Where your data lives</h2></div>' +
+      '<p style="font-size:0.9rem;color:var(--kc-studio-fg-dim);">Everything you create here — Cast, Chats, Scripts, and any Media Bin files — is saved only on <b>this device</b>, inside <b>this browser</b>, tied to the exact web address you opened. It never leaves your device on its own.</p>' +
+      '<p style="font-size:0.9rem;color:var(--kc-studio-fg-dim);">If you ever move to a new address (a new hosting link, a different browser, or a new phone), your data won\'t automatically follow. Use <b>Settings → Export all data</b> first, then <b>Import data</b> on the new one.</p>' +
+      '<div class="sheet-actions"><span></span><button class="btn" data-act="ok">Got it</button></div>',
+      {
+        centered: true, persistent: true,
+        onMount(sheet) {
+          sheet.querySelector('[data-act="ok"]').onclick = () => {
+            KC.UI.closeSheet();
+            KC.state.settings.seenStorageNotice = true;
+            KC.persist();
+          };
+        }
+      }
+    );
+  }
+
   function init() {
     KC.state = KC.Storage.load();
     if (KC.recoveryNotice && KC.recoveryNotice.length) {
@@ -110,6 +144,12 @@ KC.App = (function () {
     applyTheme();
     buildTabbar();
     showTab('cast');
+    showStorageNoticeIfNeeded();
+
+    KC.Storage.requestPersistentStorage().catch(() => {});
+    window.addEventListener('appinstalled', () => {
+      KC.Storage.requestPersistentStorage().catch(() => {});
+    });
 
     window.addEventListener('error', (e) => {
       console.error(e.error || e.message);

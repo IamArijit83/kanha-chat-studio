@@ -92,26 +92,35 @@ KC.Performance = (function () {
     requestFullscreenAndWakeLock(document.documentElement);
     attachTripleTapExit();
 
+    const stageContainer = document.createElement('div');
+    stageContainer.style.cssText = 'position:absolute;inset:0;';
+    root.appendChild(stageContainer);
+    stage = KC.Stage.create(stageContainer);
+    stage.setupChat({
+      contactsById, selfId,
+      isGroup,
+      otherContact: isGroup ? null : contactsById[otherId],
+      avatarType: chat.avatarType,
+      avatarValue: chat.avatarValue,
+      chatName: chat.name,
+      clock: validated.header.time || KC.state.settings.clock,
+      battery: validated.header.battery != null ? validated.header.battery : KC.state.settings.battery,
+      fitMode: KC.state.settings.fitMode,
+      textSize: KC.state.settings.stageTextSize,
+      wallpaper: chat.wallpaper
+    });
+
+    let safeZoneEl = null;
+    if (KC.state.settings.safeZoneOverlay) {
+      const viewport = stageContainer.querySelector('.stage-viewport');
+      safeZoneEl = KC.SafeZone.buildOverlay();
+      viewport.appendChild(safeZoneEl);
+    }
+
     showCountdown(root, async () => {
+      if (safeZoneEl) { safeZoneEl.remove(); safeZoneEl = null; }
       if (exited) return;
       KC.Sound.resume();
-      const stageContainer = document.createElement('div');
-      stageContainer.style.cssText = 'position:absolute;inset:0;';
-      root.appendChild(stageContainer);
-      stage = KC.Stage.create(stageContainer);
-      stage.setupChat({
-        contactsById, selfId,
-        isGroup,
-        otherContact: isGroup ? null : contactsById[otherId],
-        avatarType: chat.avatarType,
-        avatarValue: chat.avatarValue,
-        chatName: chat.name,
-        clock: validated.header.time || KC.state.settings.clock,
-        battery: validated.header.battery != null ? validated.header.battery : KC.state.settings.battery,
-        fitMode: KC.state.settings.fitMode,
-        textSize: KC.state.settings.stageTextSize,
-        wallpaper: chat.wallpaper
-      });
 
       const mediaDurations = await KC.Storage.media.durations();
       if (exited) return;

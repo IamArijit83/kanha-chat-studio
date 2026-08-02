@@ -24,9 +24,10 @@
 
   <script src="js/parser.js"></script>
   <script src="js/timeline.js"></script>
+  <script src="js/storage.js"></script>
   <script src="tests-core.js"></script>
   <script>
-    const results = KC.TestsCore.runTests(KC.Parser, KC.Timeline);
+    const results = KC.TestsCore.runTests(KC.Parser, KC.Timeline, KC.Storage);
     const list = document.getElementById('list');
     let passCount = 0;
     results.forEach(r => {

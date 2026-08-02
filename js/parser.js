@@ -1,9 +1,31 @@
 (function (root) {
   const TIME_RE = /^([01]?\d|2[0-3]):([0-5]\d)$/;
   const MEDIA_FILENAME_RE = /^[\w\-. ]+\.\w+$/;
+  const ALLCAPS_RE = /\b[A-Z]{2,}\b/;
+  const EMOJI_RE = /\p{Extended_Pictographic}/gu;
+  const ALLOWED_LINT_EMOJI = ['😌', '🦚'];
+  const REPEATED_PUNCT_RE = /[!?]{2,}|\.{3,}/;
+  const LINT_MAX_CHARS = 120;
+  const LINT_MAX_SENTENCES = 2;
 
   function err(line, message) {
     return { line, message };
+  }
+
+  function warn(line, message) {
+    return { line, message };
+  }
+
+  function lintLine(text) {
+    const issues = [];
+    if (ALLCAPS_RE.test(text)) issues.push('contains ALL-CAPS words');
+    const emojis = text.match(EMOJI_RE) || [];
+    if (emojis.length > 1) issues.push('has more than one emoji');
+    if (emojis.some(e => !ALLOWED_LINT_EMOJI.includes(e))) issues.push('uses an emoji other than 😌 or 🦚');
+    const sentenceCount = text.split(/[.!?]+/).map(s => s.trim()).filter(Boolean).length;
+    if (sentenceCount > LINT_MAX_SENTENCES || text.length > LINT_MAX_CHARS) issues.push('is long — more than ' + LINT_MAX_SENTENCES + ' sentences or ' + LINT_MAX_CHARS + '+ characters');
+    if (REPEATED_PUNCT_RE.test(text)) issues.push('has repeated punctuation (e.g. "!!", "??", "...")');
+    return issues;
   }
 
   function splitLines(text) {
@@ -252,9 +274,24 @@
 
     errors.sort((a, b) => (a.line || 0) - (b.line || 0));
 
+    const warnings = [];
+    if (resolvedChat && ctx.registerLintContactId) {
+      const voice = members.find(m => m.id === ctx.registerLintContactId);
+      if (voice) {
+        parsed.statements.forEach(st => {
+          if (st.type !== 'message' || st.who.toLowerCase() !== voice.name.toLowerCase()) return;
+          lintLine(st.text).forEach(issue => {
+            warnings.push(warn(st.line, voice.name + '\'s line ' + issue + '.'));
+          });
+        });
+      }
+    }
+    warnings.sort((a, b) => (a.line || 0) - (b.line || 0));
+
     return {
       valid: errors.length === 0,
       errors,
+      warnings,
       header,
       statements: parsed.statements,
       rawText: text,

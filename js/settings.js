@@ -28,7 +28,7 @@ KC.Settings = (function () {
 
   const SIZE_WARNING_BYTES = 20 * 1024 * 1024;
 
-  async function doExport() {
+  async function backupNow() {
     KC.toast('Preparing backup…');
     const data = await KC.Storage.exportAll(KC.state);
     const json = JSON.stringify(data, null, 2);
@@ -42,11 +42,16 @@ KC.Settings = (function () {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
+
+    KC.state.settings.lastBackupAt = new Date().toISOString();
+    KC.persist();
+
     if (blob.size > SIZE_WARNING_BYTES) {
       KC.toast('Backup downloaded (' + Math.round(blob.size / 1024 / 1024) + ' MB) — that\'s a large file because of your media. Make sure you have somewhere with enough space to keep it.', 'warn');
     } else {
       KC.toast('Backup file downloaded.');
     }
+    if (KC.currentTab === 'scripts' && KC.Scripts) KC.Scripts.render();
   }
 
   function doImport(file) {
@@ -97,6 +102,10 @@ KC.Settings = (function () {
       ['send', 'receive', 'keytick', 'error'].map(k => '<span class="chip' + (s.soundToggles[k] ? ' selected' : '') + '" data-key="' + k + '">' + k + '</span>').join('') +
       '</div></div>' +
 
+      '<div class="section-title">Register Lint</div>' +
+      field('Disciplined voice', chipRow('voice-picker', [{ id: '', label: 'None' }].concat(KC.state.contacts.map(c => ({ id: c.id, label: c.name }))), s.disciplinedVoiceId || '')) +
+      '<p class="hint" style="margin-top:-6px;">On Validate, this character\'s lines get gentle warnings (never errors) for ALL-CAPS, extra emoji, long lines, or repeated punctuation — a nudge to keep their voice consistent.</p>' +
+
       '<div class="section-title">Fake status bar</div>' +
       '<div class="field-row">' +
       field('Clock', '<input type="time" id="set-clock">') +
@@ -106,10 +115,16 @@ KC.Settings = (function () {
 
       '<div class="section-title">Recording</div>' +
       field('Stage fit mode', chipRow('fitmode-picker', [{ id: 'fill', label: 'Fill screen' }, { id: 'frame916', label: 'Frame 9:16' }], s.fitMode)) +
+      field('Safe-zone overlay', chipRow('safezone-picker', [{ id: 'off', label: 'Off' }, { id: 'on', label: 'On' }], s.safeZoneOverlay ? 'on' : 'off')) +
+      '<p class="hint" style="margin-top:-6px;">Shows guides for YouTube Shorts/Instagram Reels UI (top title, right-side buttons, bottom caption bar) during Preview and the Perform countdown only — never visible in the actual recording.</p>' +
 
-      '<div class="section-title">Backup</div>' +
-      '<button class="btn secondary block" id="btn-export" style="margin-bottom:10px;">Export all data</button>' +
+      '<div class="section-title">Storage &amp; Backup</div>' +
+      '<div class="field"><label>Browser storage protection</label><div id="persist-status" class="hint">Checking…</div></div>' +
+      '<div class="field"><label>Last backup</label><div id="last-backup" class="hint">' + lastBackupLabel(s.lastBackupAt) + '</div></div>' +
+      '<button class="btn secondary block" id="btn-export" style="margin-bottom:6px;">Backup now</button>' +
+      '<p class="hint" style="margin:0 0 14px;">Save the downloaded file somewhere off this device — email it to yourself, or upload it to Google Drive/Dropbox — so it survives if this device or browser data is ever lost.</p>' +
       '<label class="btn secondary block" style="margin-bottom:10px;display:flex;">Import data<input type="file" id="btn-import" accept="application/json" style="display:none;"></label>' +
+      '<div id="folder-backup-area"></div>' +
 
       '<div class="section-title">Danger zone</div>' +
       '<button class="btn danger block" id="btn-reset">Reset app</button>';
@@ -151,6 +166,10 @@ KC.Settings = (function () {
       };
     });
 
+    panel.querySelector('#voice-picker').querySelectorAll('.chip').forEach(ch => {
+      ch.onclick = () => { s.disciplinedVoiceId = ch.getAttribute('data-id'); save(); render(); };
+    });
+
     panel.querySelector('#set-clock').value = s.clock;
     panel.querySelector('#set-clock').onchange = (e) => { s.clock = e.target.value || s.clock; save(); };
     panel.querySelector('#set-battery').value = s.battery;
@@ -162,11 +181,78 @@ KC.Settings = (function () {
     panel.querySelector('#fitmode-picker').querySelectorAll('.chip').forEach(ch => {
       ch.onclick = () => { s.fitMode = ch.getAttribute('data-id'); save(); render(); };
     });
+    panel.querySelector('#safezone-picker').querySelectorAll('.chip').forEach(ch => {
+      ch.onclick = () => { s.safeZoneOverlay = ch.getAttribute('data-id') === 'on'; save(); render(); };
+    });
 
-    panel.querySelector('#btn-export').onclick = doExport;
+    panel.querySelector('#btn-export').onclick = backupNow;
     panel.querySelector('#btn-import').onchange = (e) => { if (e.target.files[0]) doImport(e.target.files[0]); };
     panel.querySelector('#btn-reset').onclick = doReset;
+
+    KC.Storage.isStoragePersisted().then(result => {
+      const el = panel.querySelector('#persist-status');
+      if (!el) return;
+      if (result === true) el.textContent = 'Protected — your browser is less likely to auto-clear this data under storage pressure.';
+      else if (result === false) el.textContent = 'Not protected yet — the browser may clear this data if the device runs low on storage. Back up regularly.';
+      else el.textContent = 'Not supported in this browser.';
+    });
+
+    renderFolderBackupArea(panel);
   }
 
-  return { render };
+  function lastBackupLabel(iso) {
+    const days = KC.daysSince(iso);
+    if (days === null) return 'Never — back up now to protect your work.';
+    if (days === 0) return 'Today.';
+    if (days === 1) return '1 day ago.';
+    return days + ' days ago.';
+  }
+
+  async function renderFolderBackupArea(panel) {
+    const area = panel.querySelector('#folder-backup-area');
+    if (!area || !KC.Storage.supportsFileSystemAccess()) { if (area) area.innerHTML = ''; return; }
+
+    const status = await KC.Storage.getBackupFolderStatus();
+    if (!panel.isConnected) return;
+
+    if (!status.handle) {
+      area.innerHTML =
+        '<div class="section-title">Auto-backup folder (this computer)</div>' +
+        '<p class="hint" style="margin-top:0;">Optionally pick a folder once — every time your data changes, a backup file is saved there automatically. No effect on phones.</p>' +
+        '<button class="btn secondary block" id="btn-choose-folder">Choose backup folder</button>';
+      area.querySelector('#btn-choose-folder').onclick = async () => {
+        try {
+          await KC.Storage.chooseBackupFolder();
+          KC.toast('Auto-backup folder set.');
+          renderFolderBackupArea(panel);
+        } catch (e) { /* user cancelled the folder picker */ }
+      };
+    } else if (status.permission === 'granted') {
+      area.innerHTML =
+        '<div class="section-title">Auto-backup folder (this computer)</div>' +
+        '<p class="hint" style="margin-top:0;">Auto-backup is <b>on</b> — saving to "' + escapeHtml(status.name) + '" automatically whenever your data changes.</p>' +
+        '<button class="btn secondary block" id="btn-forget-folder">Stop auto-backup</button>';
+      area.querySelector('#btn-forget-folder').onclick = async () => {
+        await KC.Storage.forgetBackupFolder();
+        renderFolderBackupArea(panel);
+      };
+    } else {
+      area.innerHTML =
+        '<div class="section-title">Auto-backup folder (this computer)</div>' +
+        '<p class="hint" style="margin-top:0;">Auto-backup to "' + escapeHtml(status.name) + '" needs you to re-allow access.</p>' +
+        '<button class="btn secondary block" id="btn-reallow-folder">Re-allow folder access</button>';
+      area.querySelector('#btn-reallow-folder').onclick = async () => {
+        try {
+          await status.handle.requestPermission({ mode: 'readwrite' });
+          renderFolderBackupArea(panel);
+        } catch (e) { /* still denied */ }
+      };
+    }
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  }
+
+  return { render, backupNow };
 })();

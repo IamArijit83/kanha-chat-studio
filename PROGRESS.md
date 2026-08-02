@@ -123,12 +123,41 @@ The owner asked to host the app on GitHub Pages. Current exact state, so this ca
 
 **To resume:** either (a) sign into the `ArijitCodesGit` account when the browser credential prompt appears on the next `git push` attempt, or (b) first clear the stale cached credential for `github.com` in Windows Credential Manager (Control Panel → Credential Manager → Windows Credentials, or via `git credential reject`) so the next push prompts fresh, then run `git push -u origin main` again. After a successful push, the remaining step is turning on GitHub Pages in the repo's Settings (README.md §1, step 4) to get the live URL.
 
+## Big feature round: storage durability, production tools, character register (2026-08-02)
+
+The owner asked for three concurrent batches of work (all built and tested in the same session, none of it touches Phase 3):
+
+### 1. Storage durability
+Prompted by the owner losing data to a browser-data clear. All changes:
+- **Persistent storage.** `js/app.js` calls `navigator.storage.persist()` on load and again on the PWA `appinstalled` event, asking the browser not to auto-evict this site's storage under pressure. Settings shows the live result ("Protected…" / "Not protected yet…" / "Not supported in this browser") via `navigator.storage.persisted()`.
+- **Last-backup tracking.** `settings.lastBackupAt` is stamped every time a backup completes. Settings shows "Last backup: N days ago / Never." The **Scripts** tab shows a dismissible amber banner with a one-tap "Backup now" button whenever it's been more than 7 days or never.
+- **Backup now + cloud instructions.** The existing dated-filename export (`kanha-chat-backup-YYYY-MM-DD.json`, already included media as base64) now also updates `lastBackupAt`, and Settings shows a one-line reminder to save the file somewhere off-device (email/Drive/Dropbox).
+- **Desktop auto-backup-to-folder.** Feature-detects the File System Access API (`showDirectoryPicker`) — desktop Chrome/Edge only, silently absent on Android. Settings lets the owner pick a folder once (the handle persists in IndexedDB across sessions); afterward, every `KC.persist()` call schedules a debounced (4s) write of a fresh backup to `kanha-chat-autobackup.json` in that folder. Settings shows live status (on / needs re-permission / not supported) and a "Stop auto-backup" option.
+- **First-run notice.** A one-time "Got it" dialog on first launch explains data lives only on this device + this exact web address, and that moving to a new address needs Export then Import.
+- **Testability refactor.** `js/storage.js` was restructured like `parser.js`/`timeline.js` (dual Node/browser export) with the export/import logic split into pure `buildExportPayload`/`parseImportPayload` functions plus thin async wrappers that do the actual IndexedDB/localStorage work — so the data-shape logic is now unit-testable without a real browser. 4 new round-trip tests added.
+
+### 2. Production tools
+- **Duplicate script** — a copy icon on each Scripts-list row clones title ("... (copy)"), text, and chat binding as a brand-new independent script.
+- **Script stats** — after a successful Validate, the editor shows predicted total runtime at the current speed and a message count, with an amber warning if runtime exceeds 60 seconds (the Shorts/Reels limit). Runtime comes directly from the same `Timeline.compile()` used for real playback, so it's exact, not estimated — 2 new tests confirm it matches a hand-computed script and scales correctly with speed.
+- **Cue sheet export** — a "Copy cue sheet" button (next to the stats) copies a timestamped, human-readable line list (`0:12.4  [seen]`, `0:19.0  KANHA msg 1`, etc.) to the clipboard for reference while editing video, falling back to a `.txt` download if clipboard access is denied. Built from the compiled timeline's notable beats (messages per-sender-numbered, `[seen]`/auto-read moments, `[date]`, `[system]`, `[status]`) — deliberately doesn't try to distinguish `[delivered]` from a natural double-tick, since that's not observably different in the timeline; noted in ASSUMPTIONS.md.
+- **Safe-zone overlay** — a Settings toggle (under Recording) shows faint red-dashed guide boxes for YouTube Shorts/Instagram Reels UI (top title area, right-side button column, bottom caption bar) during **Preview** and the **Perform ▶ countdown only** — never during the actual take or in the recording. This required making the countdown screen's background semi-transparent instead of solid black (it now shows the actual stage/chat framing dimly behind the 3-2-1 numbers) so the overlay is meaningful — a supporting change beyond the literal ask, without which the overlay would've been invisible.
+
+### 3. Character register change (Kanha)
+Kanha's default voice is now clean, calm Roman-script Hinglish (proper spelling, short sentences, max one emoji — only 😌/🦚, no ALL CAPS); Devanagari is now a rare, deliberate accent (typically just an episode's closing line) rather than the default. Montu/Bumu stay chaotic Roman Hinglish. Changes:
+- Sample A's Kanha lines updated in `SPEC.md` and `README.md` (and the matching `SAMPLE_A` test fixture) to `KANHA: Saans lo, Montu. 😌` then a closing Devanagari line.
+- Test fixture's seeded Kanha contact `about` line updated to "Main hoon na 🦚" (note: there's no auto-seeded Kanha in the live app — only Montu is ever auto-created per SPEC — this only affects `tests-core.js`'s fixture data).
+- Devanagari test coverage kept and extended: new tests confirm a Roman+Devanagari mixed chat compiles with each line's text preserved exactly, and a 200+ character Roman message survives uncut with the correct per-character typing event count. `.bubble`'s CSS `line-height` was bumped from 1.32 → 1.45 to give taller Devanagari matras more room (visual confirmation on-device still recommended, per usual — text layout isn't something a Node test can verify).
+- **Register Lint** (new optional feature): Settings lets the owner name one cast member as the "disciplined voice" (auto-defaults to a contact named "Kanha" if one exists, once, without overriding an explicit later choice). On Validate, that character's message lines get non-blocking, individually-dismissible amber warnings for ALL-CAPS words, more than one emoji, any emoji other than 😌/🦚, more than 2 sentences or 120+ characters, or repeated punctuation (`!!`, `??`, `...`) — warnings never appear in `errors` and never block Validate/Preview/Perform. 7 new tests cover every rule plus the "only applies to the designated voice" and "off when unconfigured" cases.
+
+Automated suite: **39/39 passing.**
+
 ## Next
-- Resume the GitHub Pages push whenever the owner is ready (see exact resume steps above).
+- **On-phone testing needed** for everything in this round — none of it has been seen on a real screen yet (persistent-storage status text, the Scripts backup banner, the desktop auto-backup folder picker — desktop only, the first-run notice, safe-zone overlay during Preview/countdown, script stats/cue sheet in the editor, duplicate script, and the Register Lint warnings in Settings + Validate).
+- Resume the GitHub Pages push whenever the owner is ready (see exact resume steps above) — this round's changes aren't pushed yet either.
 - Otherwise, available for bug reports, polish requests, or a future Phase 3 request whenever the owner wants it.
 
 ## Open bugs
-- None known.
+- None known. Awaiting the owner's first on-phone pass of this whole round.
 
 ## T1–T17 phone checklist (tick these off with the owner, one at a time)
 1. [x] T1 — A script with `[pasue 2]` (typo) fails Validate with the correct line number and a plain message. — confirmed 2026-07-31

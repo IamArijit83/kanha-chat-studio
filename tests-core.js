@@ -11,9 +11,9 @@
     '[pause 2.5]',
     'MONTU: Reply kar de yaar, mummy ne TV band kar diya',
     '[typing Kanha 3]',
-    'KANHA: पहले साँस लो मोंटू 😌',
+    'KANHA: Saans lo, Montu. 😌',
     '[pause 1]',
-    'KANHA: नंबर तुम्हारा है, कीमत तुम्हारी नहीं। 🦚'
+    'KANHA: नंबर तेरो है, कीमत तेरी नाहीं। 🦚'
   ].join('\n');
 
   const SAMPLE_B = [
@@ -32,7 +32,7 @@
   function fixture() {
     const contacts = [
       { id: 'c1', name: 'Montu', about: '', avatarType: 'morpankh', avatarValue: '' },
-      { id: 'c2', name: 'Kanha', about: '', avatarType: 'emoji', avatarValue: '🐦' },
+      { id: 'c2', name: 'Kanha', about: 'Main hoon na 🦚', avatarType: 'emoji', avatarValue: '🐦' },
       { id: 'c3', name: 'Mummy', about: '', avatarType: 'emoji', avatarValue: '👩' },
       { id: 'c4', name: 'Papa', about: '', avatarType: 'emoji', avatarValue: '👨' }
     ];
@@ -44,7 +44,7 @@
     return { contacts, chats, settings };
   }
 
-  function runTests(Parser, Timeline) {
+  function runTests(Parser, Timeline, Storage) {
     const results = [];
     function test(name, fn) {
       try {
@@ -311,6 +311,164 @@
       const doubleTick = tl.events.find(e => e.type === 'tick' && e.msgId === bubble.msgId && e.state === 'double');
       assert(!!doubleTick, 'expected a forced double tick');
       assert(doubleTick.t === bubble.t, 'expected [delivered] tick to fire immediately at bubble time, got ' + doubleTick.t + ' vs ' + bubble.t);
+    });
+
+    test('register lint: clean disciplined-voice lines produce zero warnings', () => {
+      const { contacts, chats, settings } = fixture();
+      const text = '@chat Kanha\n@self Montu\nKANHA: Saans lo, Montu. 😌';
+      const v = Parser.validate(text, { contacts, chats, settings, registerLintContactId: 'c2' });
+      assert(v.valid, 'expected valid: ' + JSON.stringify(v.errors));
+      assert(v.warnings.length === 0, 'expected no lint warnings for a clean line, got: ' + JSON.stringify(v.warnings));
+    });
+
+    test('register lint: ALL-CAPS words on the disciplined voice warn but don\'t block Validate', () => {
+      const { contacts, chats, settings } = fixture();
+      const text = '@chat Kanha\n@self Montu\nKANHA: STOP right now';
+      const v = Parser.validate(text, { contacts, chats, settings, registerLintContactId: 'c2' });
+      assert(v.valid, 'lint warnings must never block Validate, got errors: ' + JSON.stringify(v.errors));
+      assert(v.warnings.some(w => w.line === 3 && /ALL-CAPS/i.test(w.message)), 'expected an ALL-CAPS warning on line 3, got: ' + JSON.stringify(v.warnings));
+    });
+
+    test('register lint: more than one emoji warns', () => {
+      const { contacts, chats, settings } = fixture();
+      const text = '@chat Kanha\n@self Montu\nKANHA: Saans lo 😌🦚';
+      const v = Parser.validate(text, { contacts, chats, settings, registerLintContactId: 'c2' });
+      assert(v.valid, 'expected valid: ' + JSON.stringify(v.errors));
+      assert(v.warnings.some(w => /more than one emoji/i.test(w.message)), 'expected a more-than-one-emoji warning, got: ' + JSON.stringify(v.warnings));
+    });
+
+    test('register lint: a disallowed emoji warns even if it\'s the only one', () => {
+      const { contacts, chats, settings } = fixture();
+      const text = '@chat Kanha\n@self Montu\nKANHA: Saans lo 😭';
+      const v = Parser.validate(text, { contacts, chats, settings, registerLintContactId: 'c2' });
+      assert(v.valid, 'expected valid: ' + JSON.stringify(v.errors));
+      assert(v.warnings.some(w => /other than 😌 or 🦚/i.test(w.message)), 'expected a disallowed-emoji warning, got: ' + JSON.stringify(v.warnings));
+    });
+
+    test('register lint: more than 2 sentences or 120+ characters warns', () => {
+      const { contacts, chats, settings } = fixture();
+      const text = '@chat Kanha\n@self Montu\nKANHA: Ek. Do. Teen. Chaar.';
+      const v = Parser.validate(text, { contacts, chats, settings, registerLintContactId: 'c2' });
+      assert(v.valid, 'expected valid: ' + JSON.stringify(v.errors));
+      assert(v.warnings.some(w => /more than 2 sentences/i.test(w.message)), 'expected a too-long warning, got: ' + JSON.stringify(v.warnings));
+    });
+
+    test('register lint: repeated punctuation warns', () => {
+      const { contacts, chats, settings } = fixture();
+      const text = '@chat Kanha\n@self Montu\nKANHA: Kya baat hai!!';
+      const v = Parser.validate(text, { contacts, chats, settings, registerLintContactId: 'c2' });
+      assert(v.valid, 'expected valid: ' + JSON.stringify(v.errors));
+      assert(v.warnings.some(w => /repeated punctuation/i.test(w.message)), 'expected a repeated-punctuation warning, got: ' + JSON.stringify(v.warnings));
+    });
+
+    test('register lint: only applies to the designated disciplined voice, not other speakers', () => {
+      const { contacts, chats, settings } = fixture();
+      const text = '@chat Kanha\n@self Montu\nMONTU: STOP SCREAMING!! 😭😭😭';
+      const v = Parser.validate(text, { contacts, chats, settings, registerLintContactId: 'c2' });
+      assert(v.valid, 'expected valid: ' + JSON.stringify(v.errors));
+      assert(v.warnings.length === 0, 'expected no warnings since Montu (not Kanha) sent the chaotic line, got: ' + JSON.stringify(v.warnings));
+    });
+
+    test('register lint: disabled entirely when no disciplined voice is configured', () => {
+      const { contacts, chats, settings } = fixture();
+      const text = '@chat Kanha\n@self Montu\nKANHA: STOP right now!!! 😭😭😭';
+      const v = Parser.validate(text, { contacts, chats, settings });
+      assert(v.valid, 'expected valid: ' + JSON.stringify(v.errors));
+      assert(v.warnings.length === 0, 'expected no warnings when registerLintContactId is unset, got: ' + JSON.stringify(v.warnings));
+    });
+
+    test('mixed-script chat: Roman and Devanagari bubbles in the same chat compile with text preserved exactly', () => {
+      const { contacts, chats, settings } = fixture();
+      const romanLine = 'Saans lo, Montu. 😌';
+      const devanagariLine = 'नंबर तेरो है, कीमत तेरी नाहीं। 🦚';
+      const text = '@chat Kanha\n@self Montu\nKANHA: ' + romanLine + '\nMONTU: hi\nKANHA: ' + devanagariLine;
+      const v = Parser.validate(text, { contacts, chats, settings });
+      assert(v.valid, 'expected valid: ' + JSON.stringify(v.errors));
+      const tl = Timeline.compile(v, { speed: 1 });
+      const bubbles = tl.events.filter(e => e.type === 'bubble-in');
+      assert(bubbles[0].text === romanLine, 'expected the Roman line to survive unchanged, got: ' + bubbles[0].text);
+      assert(bubbles[2].text === devanagariLine, 'expected the Devanagari line to survive unchanged, got: ' + bubbles[2].text);
+    });
+
+    test('a 200-character Roman message validates and compiles without truncation', () => {
+      const { contacts, chats, settings } = fixture();
+      const longLine = 'ye ek bahut lamba message hai jo shayad screen ke bahar chala jaayega agar wrapping sahi se kaam nahi kar rahi to hume pata chal jaayega kyunki ye line kaafi lambi hai aur repeat ho rahi hai taaki 200 characters se zyada ho jaaye';
+      assert(longLine.length >= 200, 'test setup: expected the fixture line to be at least 200 characters, got ' + longLine.length);
+      const text = '@chat Kanha\n@self Montu\nMONTU: ' + longLine;
+      const v = Parser.validate(text, { contacts, chats, settings });
+      assert(v.valid, 'expected valid: ' + JSON.stringify(v.errors));
+      const tl = Timeline.compile(v, { speed: 1 });
+      const bubble = tl.events.find(e => e.type === 'bubble-in');
+      assert(bubble.text === longLine && bubble.text.length === longLine.length, 'expected the full 200+ character line to survive uncut, got length ' + bubble.text.length);
+      const typeChars = tl.events.filter(e => e.type === 'type-char');
+      assert(typeChars.length === Array.from(longLine).length, 'expected one type-char event per character, got ' + typeChars.length + ' for ' + Array.from(longLine).length + ' characters');
+    });
+
+    test('runtime prediction: predicted total duration matches a hand-computed script exactly', () => {
+      const { contacts, chats, settings } = fixture();
+      const text = '@chat Kanha\n@self Montu\n[typing Kanha 2]\nKANHA: hi\n[pause 3]\n[typing Kanha 1.5]\nKANHA: bye';
+      const v = Parser.validate(text, { contacts, chats, settings });
+      assert(v.valid, 'expected valid: ' + JSON.stringify(v.errors));
+      const tl = Timeline.compile(v, { speed: 1 });
+      // Both messages are incoming with explicit [typing] overrides, so there's no
+      // per-character jitter — the total is exactly computable: 2s typing + 0.2s gap +
+      // 0.2s pop + 3s pause + 1.5s typing + 0.2s gap + 0.2s pop = 7.3s.
+      assert(Math.abs(tl.durationMs - 7300) <= 5, 'expected durationMs to be ~7300ms, got ' + tl.durationMs);
+    });
+
+    test('runtime prediction: scales correctly with the speed multiplier', () => {
+      const { contacts, chats, settings } = fixture();
+      const text = '@chat Kanha\n@self Montu\n[typing Kanha 2]\nKANHA: hi\n[pause 3]\n[typing Kanha 1.5]\nKANHA: bye';
+      const v = Parser.validate(text, { contacts, chats, settings });
+      const at1x = Timeline.compile(v, { speed: 1 }).durationMs;
+      const at2x = Timeline.compile(v, { speed: 2 }).durationMs;
+      assert(Math.abs(at2x - at1x / 2) <= 5, 'expected 2x speed to roughly halve the runtime, got ' + at1x + 'ms -> ' + at2x + 'ms');
+    });
+
+    test('backup/restore: export payload round-trips through import unchanged', () => {
+      const { contacts, chats, settings } = fixture();
+      const scripts = [{ id: 's1', title: 'Episode 1', chatId: 'chat1', text: SAMPLE_A, updatedAt: '2026-08-01T00:00:00.000Z' }];
+      const state = { contacts, chats, scripts, settings: Object.assign({}, Storage.DEFAULT_SETTINGS, settings) };
+      const mediaEntries = [
+        { filename: 'vn_ep1.mp3', mimeType: 'audio/mpeg', data: 'data:audio/mpeg;base64,ZmFrZWF1ZGlv', size: 12345 },
+        { filename: 'meme1.jpg', mimeType: 'image/jpeg', data: 'data:image/jpeg;base64,ZmFrZWltYWdl', size: 6789 }
+      ];
+
+      const payload = Storage.buildExportPayload(state, mediaEntries, '2026-08-02T12:00:00.000Z');
+      assert(payload._app === 'kanha-chat-studio' && payload._version === 2, 'expected app/version stamp on export');
+      assert(payload.mediaBytes === 12345 + 6789, 'expected mediaBytes to sum entry sizes, got ' + payload.mediaBytes);
+
+      const roundTripped = JSON.parse(JSON.stringify(payload));
+      const { state: restoredState, media: restoredMedia } = Storage.parseImportPayload(roundTripped);
+
+      assert(JSON.stringify(restoredState.contacts) === JSON.stringify(state.contacts), 'expected contacts to round-trip unchanged');
+      assert(JSON.stringify(restoredState.chats) === JSON.stringify(state.chats), 'expected chats to round-trip unchanged');
+      assert(JSON.stringify(restoredState.scripts) === JSON.stringify(state.scripts), 'expected scripts to round-trip unchanged');
+      assert(restoredState.settings.selfContactId === state.settings.selfContactId, 'expected settings to round-trip unchanged');
+      assert(restoredMedia.length === 2 && restoredMedia[0].filename === 'vn_ep1.mp3' && restoredMedia[1].filename === 'meme1.jpg', 'expected both media entries to round-trip, got: ' + JSON.stringify(restoredMedia));
+    });
+
+    test('backup/restore: import fills in missing settings with defaults', () => {
+      const minimalBackup = { contacts: [], chats: [], scripts: [], settings: { appName: 'Custom Name' } };
+      const { state } = Storage.parseImportPayload(minimalBackup);
+      assert(state.settings.appName === 'Custom Name', 'expected explicit settings to be preserved');
+      assert(state.settings.theme === Storage.DEFAULT_SETTINGS.theme, 'expected missing settings fields to fall back to defaults');
+    });
+
+    test('backup/restore: a backup with no media array imports with zero media (old Phase-1 backups)', () => {
+      const oldBackup = { contacts: [{ id: 'c1', name: 'Montu' }], chats: [], scripts: [], settings: {} };
+      const { media } = Storage.parseImportPayload(oldBackup);
+      assert(Array.isArray(media) && media.length === 0, 'expected an empty media array for a backup with no media field');
+    });
+
+    test('backup/restore: malformed backups are rejected with a plain-language error', () => {
+      let threw = false;
+      try { Storage.parseImportPayload({ contacts: 'not-an-array' }); } catch (e) { threw = true; assert(/missing data/i.test(e.message), 'expected a plain-language error, got: ' + e.message); }
+      assert(threw, 'expected malformed backup to throw');
+
+      threw = false;
+      try { Storage.parseImportPayload(null); } catch (e) { threw = true; assert(/not a valid Kanha Chat backup/i.test(e.message), 'expected a plain-language error, got: ' + e.message); }
+      assert(threw, 'expected null input to throw');
     });
 
     return results;

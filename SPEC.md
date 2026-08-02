@@ -106,6 +106,9 @@ Plain text. One statement per line. `#` starts a comment line. Blank lines ignor
 - Incoming messages with no explicit `[typing]` get an automatic typing indicator of `clamp(chars × 0.055s, 0.9s, 3.5s)` — unless preceded by `[notype]`.
 - **Auto-read rule (mirrors real messenger logic):** the moment another party's typing indicator starts (or their message lands, if `[notype]`), all pending outgoing messages flip to read — because they "opened the chat to reply." `[seen]` exists for reading *without* replying.
 - Unknown directive, unknown name, `[voicenote]`/`[image]` with a filename missing from the Media Bin, or a script bound to a chat whose members don't include the named speakers → **Validate fails with the exact line number and a plain-language message.** Playback of an invalid script is blocked. Missing media discovered at perform-time (edge case) → show a pre-play warning list; during playback, skip that beat gracefully; never crash.
+- **Register Lint (optional, Settings):** designate one cast member as the "disciplined voice" (default: Kanha). Validate then shows non-blocking, dismissible amber warnings — never errors — on that character's message lines for: ALL-CAPS words, more than one emoji in a line, any emoji other than 😌/🦚, more than 2 sentences or over 120 characters, or repeated punctuation (`!!`, `??`, `...`). These never block Validate or Perform — they're a style nudge, not a rule.
+
+**Character voice register (writing convention, not engine logic):** Kanha's default dialogue is clean, high-level Hinglish written in **Roman script** — standard spellings (`tumhara`, `nahi`, `keemat`), short calm sentences, proper punctuation, no slang, no ALL CAPS, at most one emoji and only 😌 or 🦚. Devanagari (light Braj) is used *rarely* for Kanha — typically only the final line of an episode — as a deliberate tonal accent, not the default. Montu and Bumu remain chaotic Roman Hinglish throughout (caps, repeated letters, many emojis). This is a writing-style convention for scripts, not something the engine enforces automatically — see the optional Register Lint feature below if you want Validate to flag departures from it for a chosen character.
 
 **Sample A — 1:1 (also use as your test fixture):**
 ```
@@ -120,9 +123,9 @@ MONTU: Kanha bhaiiii result aa gaya 😭😭
 [pause 2.5]
 MONTU: Reply kar de yaar, mummy ne TV band kar diya
 [typing Kanha 3]
-KANHA: पहले साँस लो मोंटू 😌
+KANHA: Saans lo, Montu. 😌
 [pause 1]
-KANHA: नंबर तुम्हारा है, कीमत तुम्हारी नहीं। 🦚
+KANHA: नंबर तेरो है, कीमत तेरी नाहीं। 🦚
 ```
 
 **Sample B — group (Phase 2 test fixture, syntax demo only):**

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kanha-chat-v1';
+const CACHE_NAME = 'kanha-chat-v2';
 const PRECACHE_FILES = [
   './',
   './index.html',
@@ -11,6 +11,7 @@ const PRECACHE_FILES = [
   './js/timeline.js',
   './js/sound.js',
   './js/stage.js',
+  './js/safezone.js',
   './js/performance.js',
   './js/cast.js',
   './js/chats.js',

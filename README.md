@@ -36,6 +36,8 @@ That address is your app, forever, for free. Open it on your phone's Chrome.
 
 **Fit modes** (in Settings): **Fill** makes the app use your whole screen. **Frame 9:16** adds thin black bars so the recording is an exact 9:16 rectangle — good for YouTube Shorts since nothing gets cropped later.
 
+**Safe-zone overlay** (in Settings, under Recording): turns on faint red guide boxes showing where YouTube Shorts/Instagram Reels put their own on-screen buttons (top title, right-side like/comment/share column, bottom caption bar) — visible during **Preview** and during the **3-2-1 countdown** only, so you can check your framing before recording. It never shows up in the actual take or the final recording.
+
 ## 4. Writing a script — the ChatScript reference
 
 Scripts are plain text. Open a script in the **Scripts** tab, and type into the big text box. Click **Validate** to check it — any mistake is reported with the exact line number and a plain-English explanation. **Preview** plays it right inside the Studio (not fullscreen, and you can slow it down/speed it up). **Perform** is the real, fullscreen, screen-recording-ready take.
@@ -80,6 +82,14 @@ Create a group in the **Chats** tab (pick "Group" instead of "One-to-one", choos
 
 Open any script's editor and tap **Media Bin** to upload audio or image files. They're stored once on your device and can be reused by filename across any script — you don't need to re-upload the same file for every episode.
 
+### After you Validate
+
+Once a script passes Validate, you'll also see: the **predicted runtime** and **message count** for the current speed (with a warning if it's over 60 seconds — the YouTube Shorts/Instagram Reels limit), and a **Copy cue sheet** button that copies a timestamped list of every beat (e.g. `0:12.4  [seen]`, `0:19.0  KANHA msg 1`) to your clipboard — handy to paste into your video editor while cutting the footage.
+
+### Register Lint (optional style checker)
+
+In **Settings**, you can name one cast member as the "disciplined voice" (defaults to Kanha). After that, Validate will show gentle amber warnings — never errors, and you can dismiss them — if that character's lines contain ALL-CAPS words, more than one emoji, an emoji other than 😌/🦚, more than 2 sentences or 120+ characters, or doubled-up punctuation like `!!`/`??`/`...`. This is just a nudge to keep that character's voice consistent — it never blocks Validate or Perform.
+
 ### Full example (this is pre-loaded logic you can copy into a new script bound to a "Kanha" chat)
 
 ```
@@ -94,10 +104,12 @@ MONTU: Kanha bhaiiii result aa gaya 😭😭
 [pause 2.5]
 MONTU: Reply kar de yaar, mummy ne TV band kar diya
 [typing Kanha 3]
-KANHA: पहले साँस लो मोंटू 😌
+KANHA: Saans lo, Montu. 😌
 [pause 1]
-KANHA: नंबर तुम्हारा है, कीमत तुम्हारी नहीं। 🦚
+KANHA: नंबर तेरो है, कीमत तेरी नाहीं। 🦚
 ```
+
+**A note on Kanha's voice:** Kanha normally speaks in clean, calm Roman-script Hinglish (proper spelling, short sentences, at most one emoji — only 😌 or 🦚, no ALL CAPS). Devanagari is a rare, deliberate accent for Kanha — usually just the closing line of an episode, like above. Montu and Bumu stay chaotic (caps, repeated letters, lots of emoji) throughout.
 
 ## 5. Backing up and restoring your work
 
