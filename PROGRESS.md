@@ -151,13 +151,36 @@ Kanha's default voice is now clean, calm Roman-script Hinglish (proper spelling,
 
 Automated suite: **39/39 passing.**
 
+## On-device testing — currently in progress (started 2026-08-03)
+
+Walking through the big feature round on the owner's phone, one step at a time. So far:
+
+1. ✅ **First-run notice** ("Where your data lives" popup) — confirmed appeared and dismissed correctly.
+2. ⏳ **In progress:** checking the Settings tab for three new sections — "Storage & Backup" (persisted-storage status line, Last backup line, Backup now button, desktop-only folder chooser), "Register Lint" (Disciplined voice picker), and the new "Safe-zone overlay" toggle under Recording. **Waiting on the owner's report of what these actually look like on their phone** — this is the very next thing to pick up.
+
+**Side incident (resolved 2026-08-03):** the app briefly stopped loading on both the laptop and the phone. Root cause was *not* a bug — the laptop had reconnected to a different Wi-Fi network overnight/between sessions, so its local IP address changed from the old `10.44.134.127` to `192.168.0.6`, and the old bookmarked address no longer pointed anywhere. Fixed by re-checking the current IP and giving the owner the new address. **This will keep happening** any time the laptop switches networks — see "Running the app" below for how to always get the current, correct address. This is also the single biggest argument for finishing the GitHub Pages push (a permanent address that never changes).
+
+Still not yet checked at all: the Scripts-tab backup reminder banner, Duplicate script, Script stats + Cue sheet export after Validate, and the actual Register Lint warnings firing on a real script.
+
 ## Next
-- **On-phone testing needed** for everything in this round — none of it has been seen on a real screen yet (persistent-storage status text, the Scripts backup banner, the desktop auto-backup folder picker — desktop only, the first-run notice, safe-zone overlay during Preview/countdown, script stats/cue sheet in the editor, duplicate script, and the Register Lint warnings in Settings + Validate).
-- Resume the GitHub Pages push whenever the owner is ready (see exact resume steps above) — this round's changes aren't pushed yet either.
-- Otherwise, available for bug reports, polish requests, or a future Phase 3 request whenever the owner wants it.
+1. Get the owner's report on the Settings tab check above, fix anything that's off.
+2. Then walk through: Scripts tab backup banner, Duplicate script button, Script stats/Cue sheet after Validate, Register Lint warnings on a real script, and the safe-zone overlay actually showing in Preview/countdown.
+3. Resume the GitHub Pages push whenever the owner is ready (see the hosting section above for exact resume steps) — this whole round's changes aren't pushed yet either, they only exist as local commits so far.
+4. Otherwise, available for bug reports, polish requests, or a future Phase 3 request whenever the owner wants it.
 
 ## Open bugs
-- None known. Awaiting the owner's first on-phone pass of this whole round.
+- None known. Mid on-device-testing pass of the big feature round (see above) — pick up exactly there.
+
+## Operational notes — resuming after a restart, and running the app anytime
+
+**To resume this work in a brand new Claude Code session** (e.g. after shutting down and restarting the PC): just open Claude Code in this same project folder (`C:\Users\thear\Desktop\kanha-chat-studio`) and start talking — per this project's own `CLAUDE.md` rules, a new session reads `CLAUDE.md`, `SPEC.md`, and this file (`PROGRESS.md`) before doing anything, so it will already know exactly what's done, what's mid-test, and what's next without you having to re-explain anything. If it ever seems unsure, just say "read PROGRESS.md and continue from where we left off."
+
+**To run the app locally (the current method, until GitHub Pages is live):**
+1. The app needs a tiny local web server — Claude Code starts one with `python -m http.server 8000` from inside the project folder. Just ask "start the server" in a new session and it'll be done for you.
+2. The tricky part: your computer's local network address **can change** any time it reconnects to Wi-Fi (as happened above) — so the exact `http://X.X.X.X:8000` address is not fixed. In any new session, ask "what's the current address to open on my phone?" and Claude Code can check and tell you.
+3. Both your phone and this computer must be on the **same Wi-Fi network** (or phone hotspot ↔ laptop) for the address to work at all.
+
+**The permanent fix — GitHub Pages:** once the paused push (see the hosting section above) is finished, the app will live at one fixed, unchanging web address (`https://ArijitCodesGit.github.io/kanha-chat-studio/`) that works from any device, on any network, with no server to start and no address that changes. That's the real "anytime, anywhere" answer — worth prioritizing finishing that push in an upcoming session.
 
 ## T1–T17 phone checklist (tick these off with the owner, one at a time)
 1. [x] T1 — A script with `[pasue 2]` (typo) fails Validate with the correct line number and a plain message. — confirmed 2026-07-31
