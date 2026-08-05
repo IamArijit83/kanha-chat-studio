@@ -162,6 +162,16 @@ Walking through the big feature round on the owner's phone, one step at a time. 
 
 Still not yet checked at all: the Scripts-tab backup reminder banner, Duplicate script, Script stats + Cue sheet export after Validate, and the actual Register Lint warnings firing on a real script.
 
+## Script-writing prompt pack for outside AIs (2026-08-05)
+
+The owner asked for something they can paste into any AI chatbot (Claude, ChatGPT, Gemini, Grok, …) to get back a ready-to-paste episode script. Built `SCRIPT-PROMPT.md`:
+
+- **Part 0 — Legend:** a full at-a-glance reference of every command, split by the three line types (`@` settings / `[ ]` actions / `Name:` messages), plus a "how do I…" index. Written after the owner asked for a legend using "`@seen`" — the doc explicitly corrects that split (settings are `@` and top-of-file only; everything inside the conversation is `[bracket]`), since that's the single easiest thing to get wrong.
+- **Part 1 — The prompt:** one self-contained copy-paste block explaining what the project is, what the script will do on screen, the complete ChatScript grammar, the validator's hard rules (one-word names inside brackets, no spaces in media filenames, nothing after `]`, no invented directives, no markdown), the real timing math for budgeting under 60s, the Kanha/Montu/Bumu registers, episode structure, and a fixed output format.
+- **Parts 2–4:** a blank skeleton, how to phrase the follow-up episode brief (with three worked examples), and how to feed a Validate error back to the AI.
+
+Grammar in the doc was written against `js/parser.js` directly, not from memory, so everything it teaches actually passes Validate. Timing figures come from `js/timeline.js`'s real constants. Docs-only change; suite re-run at **39/39 passing**.
+
 ## Next
 1. Get the owner's report on the Settings tab check above, fix anything that's off.
 2. Then walk through: Scripts tab backup banner, Duplicate script button, Script stats/Cue sheet after Validate, Register Lint warnings on a real script, and the safe-zone overlay actually showing in Preview/countdown.
