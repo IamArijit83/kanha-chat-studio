@@ -121,7 +121,7 @@ KC.Scripts = (function () {
     return result;
   }
 
-  const SHORTS_LIMIT_MS = 60000;
+  const SHORTS_LIMIT_MS = 180000;
   const BEAT_TYPES = ['message', 'voicenote', 'image', 'deleted'];
 
   async function computeStats(validated) {
@@ -204,13 +204,13 @@ KC.Scripts = (function () {
     if (!box) return;
     if (!stats) { box.innerHTML = ''; return; }
     const seconds = stats.tl.durationMs / 1000;
-    const over60 = stats.tl.durationMs > SHORTS_LIMIT_MS;
+    const overLimit = stats.tl.durationMs > SHORTS_LIMIT_MS;
     box.innerHTML =
-      '<div class="stats-row' + (over60 ? ' warn' : '') + '">' +
+      '<div class="stats-row' + (overLimit ? ' warn' : '') + '">' +
       '<span>⏱ ~' + formatRuntime(seconds) + '</span>' +
       '<span>💬 ' + stats.messageCount + ' message' + (stats.messageCount === 1 ? '' : 's') + '</span>' +
       '</div>' +
-      (over60 ? '<div class="stats-warn">Longer than 60s — over the YouTube Shorts/Reels limit.</div>' : '') +
+      (overLimit ? '<div class="stats-warn">Longer than 3 minutes — over the YouTube Shorts/Reels limit.</div>' : '') +
       '<button class="btn secondary block" id="btn-cuesheet" style="margin-top:8px;">Copy cue sheet</button>';
     box.querySelector('#btn-cuesheet').onclick = () => copyCueSheet(stats);
   }

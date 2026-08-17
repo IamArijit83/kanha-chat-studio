@@ -1,0 +1,110 @@
+@chat Kanha
+@self Montu
+@time 01:47
+@battery 9
+@open list
+
+# EP-S-0001 "Guddu ka Packet" — SHORT
+# Setup needed before Validate: Cast has Montu + Kanha; Chats has a
+# one-to-one chat named "Kanha" whose members are Montu and Kanha.
+
+# ---------- BEAT 0 : COLD OPEN ----------
+
+MONTU: Guddu ka packet 28 LPA
+
+[pause 0.6]
+
+MONTU: *package
+
+# ---------- BEAT 1 : SPIRAL ----------
+
+MONTU: wahi Guddu jo BCA me
+
+MONTU: 2 baar back laya tha
+
+MONTU: LinkedIn pe humbled likha hai
+
+MONTU: uski DP me ab office hai
+
+MONTU: meri DP 2019 ki hai
+
+MONTU: Manali wali
+
+# ---------- BEAT 2 : DRY REPLY (laugh #1) ----------
+
+[typing Kanha 2]
+
+KANHA: Manali achhi jagah hai. 😌
+
+# ---------- BEAT 3 : DEFENCE (biggest laugh) ----------
+
+[pause 1]
+
+MONTU: MAIN JEASLOUS NAHI HU
+
+[pause 0.8]
+
+MONTU: bilkul bhi nahi
+
+MONTU: maine uske post pe
+
+MONTU: like bhi kiya hai
+
+[pause 1.2]
+
+MONTU: 4 baar dekhne ke baad
+
+# ---------- THE BEAT : left on read ----------
+
+[seen]
+
+[pause 2.2]
+
+# ---------- BEAT 4 : THE DROP ----------
+
+[deleted Montu]
+
+[pause 1.3]
+
+MONTU: bhai sach batau
+
+[pause 1.1]
+
+MONTU: mummy ne aaj Guddu ka
+
+MONTU: naam liya
+
+[pause 1.6]
+
+MONTU: mera nahi liya
+
+# ---------- BEAT 5 : THE TURN ----------
+
+[typing Kanha 3.5]
+
+KANHA: Karna raat bhar Arjun ka naam sunta rehta tha.
+
+[pause 1.2]
+
+[typing Kanha 2]
+
+KANHA: Apna dhanush usne kabhi dhang se dekha hi nahi.
+
+# ---------- BEAT 6a : LANDING ----------
+
+[pause 1.5]
+
+[typing Kanha 2.5]
+
+KANHA: अपनो तीर छोटो सही, पराई कमान से भलो। 🦚
+
+# VERSE CARD (Bhagavad Gita 3.35) goes here — add it in your video editor.
+# The app has no verse-card overlay feature yet.
+
+# ---------- BEAT 6b : STING ----------
+
+[pause 1]
+
+[typing Kanha 1.5]
+
+KANHA: Aur ab so jao. 9% battery bachi hai. 😌

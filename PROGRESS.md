@@ -172,8 +172,97 @@ The owner asked for something they can paste into any AI chatbot (Claude, ChatGP
 
 Grammar in the doc was written against `js/parser.js` directly, not from memory, so everything it teaches actually passes Validate. Timing figures come from `js/timeline.js`'s real constants. Docs-only change; suite re-run at **39/39 passing**.
 
+## Phone independence — root cause found, moving to Netlify (2026-08-17)
+
+The owner reported the PWA wasn't running on the phone and asked whether the laptop
+is required forever. **It is, with the current setup — and the "PWA" was never really
+installed.**
+
+**Root cause:** the app has only ever been served over `http://<laptop-LAN-IP>:8000`.
+A plain-HTTP LAN address is **not a secure context**, so Chrome on Android does not
+expose `navigator.serviceWorker` at all. `js/app.js:159` guards with
+`if ('serviceWorker' in navigator)` and the `.catch(() => {})` swallows the rest, so
+this failed **silently** from day one: no offline cache, no real install — only a
+home-screen bookmark that needs the laptop's server running. (T16 in the checklist was
+marked confirmed; it must have been Chrome's ordinary HTTP disk cache, not the service
+worker.) On top of that the laptop's IP has now changed three times
+(`10.44.134.127` → `192.168.0.6` → `10.217.195.127`), and **localStorage is keyed to
+the origin**, so each IP change also orphaned whatever Cast/Chats/Scripts were saved
+under the previous address.
+
+**Decision (owner's choice): Netlify Drop**, not GitHub Pages. The GitHub route stayed
+blocked on the account mismatch (this PC's saved credential is `IamArijit83`, the
+remote is `ArijitCodesGit/kanha-chat-studio` — a `git push --dry-run` this session
+still returned `403 Permission ... denied to IamArijit83`, and no
+`IamArijit83/kanha-chat-studio` repo exists either). Netlify Drop needs no account, no
+git and no credentials — drag a folder, get a permanent HTTPS address. GitHub Pages
+remains available later if wanted; nothing here forecloses it.
+
+**Built to support it:**
+- **`build.js`** → produces `dist/`, the exact folder to drag onto
+  <https://app.netlify.com/drop>. It copies only the 18 app files (no docs, tests,
+  `.git`, or episode scripts), and **fails the build** if `index.html` or `sw.js`
+  reference a file that isn't in its `FILES` list — so a forgotten file is caught at
+  build time instead of on the phone.
+- **Automatic cache-busting.** `build.js` hashes the built files and stamps
+  `CACHE_NAME` in `dist/sw.js` (e.g. `kanha-chat-55eec42ed6`). Every deploy therefore
+  gets a new cache name and the old one is deleted by the existing `activate` handler.
+  **This retires the "please clear your browser cache before re-testing" step** that
+  was needed after every previous fix.
+- `dist/` is gitignored (generated, never edited by hand).
+
+**Standing rule from now on: after any change to app files, run `node build.js` and
+re-drag `dist/` to Netlify.** Source edits alone do not reach the phone.
+
+**Migration warning for the owner:** data lives per web address. Anything saved under
+an old `http://<IP>:8000` address does **not** follow to the Netlify URL. Export a
+backup from the old address first, then Import it once on the new one.
+
+## Episode EP-S-0001 "Guddu ka Packet" (2026-08-17)
+
+The owner pasted an outside-AI episode (ChatScript body + an `EPISODE.kcs.json` +
+a compliance audit) and asked to make it work. Saved as
+`episodes/EP-S-0001-guddu-ka-packet.txt`, **valid, 66.9s at 1×, 23 messages**
+(18 Montu / 5 Kanha), verified against the real `js/parser.js` + `js/timeline.js`.
+
+Three fixes were needed against the pasted script body, all resolved in favour of the
+JSON + audit (which agreed with each other where the script body disagreed):
+1. Beat 0 read `Guddu ka package` → `*package`, correcting a word to itself. Restored
+   the JSON's `Guddu ka packet` so the self-correction joke lands.
+2. Beat 3 read `MAIN JEALOUS NAHI HU`; the audit counts `JEASLOUS` as one of the two
+   required Montu typos, and the thumbnail concept calls for the typo intact. Used
+   `JEASLOUS`.
+3. `EPISODE.kcs.json` is **not an app format** — it's the outside AI's own schema. The
+   app has no importer for it; the `.txt` script is what the Studio actually consumes.
+
+**Known gap: `overlays[0]` (the Bhagavad Gita 3.35 verse card) has no home in the app.**
+There is no verse-card / full-screen-overlay feature in SPEC.md or the build. It's
+marked as a `#` comment at Beat 6a and must be added in the owner's video editor, or
+built as a new feature if the owner asks. Kanha's Devanagari line at Beat 6a still
+plays normally as a chat bubble.
+
+Also from this episode:
+- **Runtime warning threshold raised 60s → 3 minutes** (`js/scripts.js`
+  `SHORTS_LIMIT_MS`). YouTube Shorts and Instagram Reels both allow up to 3 minutes
+  now, so the old 60s amber warning was firing incorrectly on a perfectly publishable
+  67s episode.
+- **`check-script.js`** (new): `node check-script.js <file>` validates a script and
+  prints runtime/message counts without opening the app — it infers the cast and chat
+  from the script's own header, so a script freshly pasted from an outside AI can be
+  checked *before* any Cast/Chats setup. Exits non-zero on invalid.
+
+**Setup the owner still has to do in the app:** Cast → add `Kanha`; Chats → new
+one-to-one chat with Kanha (leave the display name blank so it auto-names to "Kanha",
+matching `@chat Kanha`); Scripts → new script → paste → Validate.
+Expect one harmless amber Register Lint warning on Kanha's closing line
+(`Aur ab so jao. 9% battery bachi hai. 😌` reads as 3 sentences) — non-blocking, and
+it's his signature sting, so leave it.
+
 ## Next
-1. Get the owner's report on the Settings tab check above, fix anything that's off.
+1. Owner drags `dist/` to Netlify Drop, then re-tests on the phone from the new HTTPS
+   address (real install + true offline this time). Export/Import data across first.
+2. Set up Cast/Chat and run EP-S-0001 on the phone.
+3. Get the owner's report on the Settings tab check above, fix anything that's off.
 2. Then walk through: Scripts tab backup banner, Duplicate script button, Script stats/Cue sheet after Validate, Register Lint warnings on a real script, and the safe-zone overlay actually showing in Preview/countdown.
 3. Resume the GitHub Pages push whenever the owner is ready (see the hosting section above for exact resume steps) — this whole round's changes aren't pushed yet either, they only exist as local commits so far.
 4. Otherwise, available for bug reports, polish requests, or a future Phase 3 request whenever the owner wants it.
@@ -185,12 +274,22 @@ Grammar in the doc was written against `js/parser.js` directly, not from memory,
 
 **To resume this work in a brand new Claude Code session** (e.g. after shutting down and restarting the PC): just open Claude Code in this same project folder (`C:\Users\thear\Desktop\kanha-chat-studio`) and start talking — per this project's own `CLAUDE.md` rules, a new session reads `CLAUDE.md`, `SPEC.md`, and this file (`PROGRESS.md`) before doing anything, so it will already know exactly what's done, what's mid-test, and what's next without you having to re-explain anything. If it ever seems unsure, just say "read PROGRESS.md and continue from where we left off."
 
-**To run the app locally (the current method, until GitHub Pages is live):**
-1. The app needs a tiny local web server — Claude Code starts one with `python -m http.server 8000` from inside the project folder. Just ask "start the server" in a new session and it'll be done for you.
-2. The tricky part: your computer's local network address **can change** any time it reconnects to Wi-Fi (as happened above) — so the exact `http://X.X.X.X:8000` address is not fixed. In any new session, ask "what's the current address to open on my phone?" and Claude Code can check and tell you.
-3. Both your phone and this computer must be on the **same Wi-Fi network** (or phone hotspot ↔ laptop) for the address to work at all.
+**To run the app on the phone — the permanent way (Netlify, as of 2026-08-17):**
+Once `dist/` has been dropped on <https://app.netlify.com/drop>, the app lives at one
+fixed HTTPS address that works on any network with the laptop switched off. Open that
+address on the phone once, install it to the home screen, and it runs offline forever.
+**After any code change, run `node build.js` and re-drag `dist/` — otherwise the phone
+keeps the version it has.**
 
-**The permanent fix — GitHub Pages:** once the paused push (see the hosting section above) is finished, the app will live at one fixed, unchanging web address (`https://ArijitCodesGit.github.io/kanha-chat-studio/`) that works from any device, on any network, with no server to start and no address that changes. That's the real "anytime, anywhere" answer — worth prioritizing finishing that push in an upcoming session.
+**To run the app locally (only needed for quick laptop-side testing now):**
+1. `python -m http.server 8000` from inside the project folder — ask "start the server"
+   in any session and it'll be done for you.
+2. On the laptop, use `http://localhost:8000` — that address never changes.
+3. Reaching it from the phone needs the laptop's current LAN IP, which **changes
+   whenever it reconnects to Wi-Fi**. Ask "what's the current address for my phone?"
+   Note this address gives you **no offline mode and no real PWA install** (plain HTTP
+   isn't a secure context), and each new IP is a separate data store. Use Netlify for
+   anything real.
 
 ## T1–T17 phone checklist (tick these off with the owner, one at a time)
 1. [x] T1 — A script with `[pasue 2]` (typo) fails Validate with the correct line number and a plain message. — confirmed 2026-07-31
@@ -208,10 +307,10 @@ Grammar in the doc was written against `js/parser.js` directly, not from memory,
 13. [x] T13 — Settings → Export, then Reset app, then Import the file back — everything is exactly as it was. — confirmed 2026-07-31
 14. [x] T14 — A long script (~100 messages) plays smoothly with no stutter. — confirmed 2026-07-31
 15. [x] T15 — Restart the same take 10 times in a row — no slowdown, no doubled-up sounds, no leftover bubbles from a previous run, no backwards timestamps, tick lifecycle correct on every run. — confirmed 2026-08-01, after the second (thorough) fix and a cache clear
-16. [x] T16 — Install the app to the home screen, turn on airplane mode, open it from the home screen — it fully works. — confirmed 2026-07-31
+16. [ ] T16 — Install the app to the home screen, turn on airplane mode, open it from the home screen — it fully works. — **re-opened 2026-08-17.** Was marked confirmed 2026-07-31, but that test can't have passed for the stated reason: over plain-HTTP LAN the service worker never registered, so there was no offline cache and no real install (see "Phone independence" above). **Re-test once the app is on the Netlify HTTPS address.**
 17. [x] T17 — DevTools Network tab shows zero requests during normal use after the initial load. — confirmed 2026-07-31 (all requests to own local server, zero external domains)
 
-**All 17 acceptance tests confirmed. Phase 1's on-phone checklist is fully green.**
+**16 of 17 confirmed. T16 re-opened 2026-08-17 — retest after the Netlify move.**
 
 ## Decisions log
 See `ASSUMPTIONS.md` for every default/judgment call made along the way.
