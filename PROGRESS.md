@@ -258,6 +258,28 @@ Expect one harmless amber Register Lint warning on Kanha's closing line
 (`Aur ab so jao. 9% battery bachi hai. 😌` reads as 3 sentences) — non-blocking, and
 it's his signature sting, so leave it.
 
+## Pure format reference for outside AIs — `SCRIPT-FORMAT.md` (2026-08-27)
+
+The owner asked for a file that contains **only** the script format, in full detail, so it can be
+handed to any AI on its own and get a correctly-formatted script back. `SCRIPT-PROMPT.md` already
+existed but mixes format with writing direction (character registers, episode structure) and with
+what-to-do-when-Validate-fails guidance — the owner explicitly did not want the verification side.
+
+Built `SCRIPT-FORMAT.md`: a legend table of every command, the four line types and their shape
+rules, every `@` setting and every `[ ]` action documented one by one with syntax/arguments/rules,
+what the app does automatically (so an AI doesn't try to write ticks or typing indicators by hand),
+the real per-line timing table for budgeting a runtime, order rules, name rules, two complete
+worked example scripts (1:1 and group), and a blank template. No story, voice, or comedy guidance,
+and no validate/troubleshoot section — that stays in `SCRIPT-PROMPT.md`.
+
+Written against `js/parser.js` and `js/timeline.js` directly. Every fenced block in the file was
+extracted and run through `check-script.js`: the four complete scripts all come back **VALID**
+(63.5s, 11.2s, 13.5s, 3.7s) and no single-directive snippet contains a syntax error. That check
+caught one real defect on the first draft — the annotated examples used inline `<-` arrows, and the
+parser swallowed the arrow text into the chat name, so an AI copying that style would have produced
+broken headers. Those annotations are now `#` comment lines, which is the only legal way to annotate
+a script. Docs-only change; suite re-run at **39/39 passing**.
+
 ## Next
 1. Owner drags `dist/` to Netlify Drop, then re-tests on the phone from the new HTTPS
    address (real install + true offline this time). Export/Import data across first.
