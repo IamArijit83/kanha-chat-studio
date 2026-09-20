@@ -1,5 +1,12 @@
 # PROGRESS.md — Kanha Chat Studio
 
+> **Sibling app (2026-09-20): `Desktop\kanha-scene-studio`.** The owner asked for a second,
+> separate app for *illustrated conversation reels* — a picture with people on each side and
+> their words appearing one by one — built as its own folder, data store and hosting link.
+> Nothing in this project depends on it and nothing there depends on this one. Open Claude
+> Code in that folder for scene-app work; it has its own CLAUDE.md, SPEC.md and PROGRESS.md.
+
+
 ## Done (Phase 1 build complete, awaiting phone testing)
 - **Data layer** (`js/storage.js`): saves Cast/Chats/Scripts/Settings automatically, recovers gracefully from corrupted saved data, seeds a default "Montu" Self contact on first run, Export/Import round-trip.
 - **Original icon set** (`js/icons.js`) and app icon (`icons/icon.svg`) — all inline SVG, nothing copied.
