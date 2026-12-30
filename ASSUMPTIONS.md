@@ -54,7 +54,7 @@ This file lists every "I'll just pick something sensible" decision made while bu
 
 **`@open list` opening screen contents.** Shows every chat the owner has configured (not just a curated subset) so it looks like a real, lived-in chats list rather than an obviously fake one-item screen. Non-target chats show a generic "Tap to open" subtitle (there's no real conversation history to preview for a chat this particular script isn't about); the target chat shows "New message" with an unread badge, matching a real cold-open. Timing (≈1.6s look at the list → ≈0.2s tap highlight → 0.3s fade) is a first-pass pacing choice, easy to retune if it feels rushed or slow on the phone. It replays identically on every restart of the same take, matching the "identical retakes" rule.
 
-**What's excluded from git (`.gitignore`).** Only `.claude/` (Claude Code's own local permission-settings file for this project — not part of the app, and not something to publish) plus generic OS junk files (`.DS_Store`, `Thumbs.db`). Every actual app file, plus `CLAUDE.md`/`SPEC.md`/`PROGRESS.md`/`ASSUMPTIONS.md`/`README.md`, is committed and intended to be public in the GitHub repo — none of it contains the owner's personal chats/scripts/media, since those only ever live in the browser's local storage on whatever device runs the app.
+**What's excluded from git (`.gitignore`).** Only `.claude/` (Claude Code's own local permission-settings file for this project — not part of the app, and not something to publish) plus generic OS junk files (`.DS_Store`, `Thumbs.db`). Every actual app file, plus `CLAUDE.md`/`SPEC.md`/`PROGRESS.md`/`ASSUMPTIONS.md`/`README.md`, is committed and intended to be public in the GitHub repo — none of it contains the owner's personal chats/scripts/media, since those only ever live in the browser's local storage on whatever device runs the app. The one exception is the episode script in `episodes/`, which the owner agreed on 2026-12-30 can be public.
 
 ## Judgment calls made in the storage-durability / production-tools / register round (2026-08-02)
 
@@ -73,3 +73,11 @@ This file lists every "I'll just pick something sensible" decision made while bu
 **Safe-zone overlay zone sizes.** Top title ~10% height, bottom caption/action bar ~18% height, right-side button column ~14% width, vertically centered with margin — reasonable approximations of common Shorts/Reels safe areas, not pulled from an official spec (platforms don't publish exact pixel guides, and they shift over time). Meant as a rough framing check, not a pixel-perfect guarantee — worth eyeballing against a real Shorts/Reels video before trusting it fully.
 
 **Countdown screen is no longer fully opaque.** Changed from solid black to `rgba(0,0,0,0.6)` so the real stage (and the safe-zone overlay, when on) is dimly visible behind the 3-2-1 countdown — necessary for the safe-zone-during-countdown request to mean anything; without it, the overlay would render behind an opaque screen and never be seen. This also means the actual chat framing is now visible (dimmed) during every countdown, not just when the overlay is on — a minor, low-risk side effect of the same fix.
+
+## Judgment calls made while moving to GitHub Pages (2026-12-30)
+
+**Published by a GitHub workflow, not straight from the main folder.** Pages could serve the project folder as it is, but then the service worker's cache name would never change and phones would keep the first version they ever loaded. The workflow runs `build.js`, which stamps a new cache name each time.
+
+**A failed test blocks publishing.** The phone keeps the last good version instead of getting a broken one.
+
+**PNG icons are stored in the project, not made during the build.** They were rendered once from `icons/icon.svg` with headless Chrome, which keeps the build free of extra tools. If the mark ever changes, all three need rendering again. The maskable one has the mark at 85% on a full square so Android's circle crop can't clip it.

@@ -121,6 +121,8 @@ Discussed Phase 3 (the only remaining item in SPEC — experimental in-app video
 
 ## Hosting on GitHub Pages — in progress, paused (2026-08-02)
 
+> **Done on 2026-12-30, on a different account.** See "Live on GitHub Pages" below; the steps in this section are history.
+
 The owner asked to host the app on GitHub Pages. Current exact state, so this can be picked up in any future session without re-deriving it:
 
 - **Local git repo: done.** `git init` run in the project folder. A `.gitignore` was added (excludes `.claude/` — Claude Code's local permission-settings folder, not part of the app — plus generic `.DS_Store`/`Thumbs.db` OS junk). All 26 project files are committed in one initial commit (`Initial commit: Kanha Chat Studio (Phases 1 and 2 complete)`, commit `78ead33` on branch `main`).
@@ -218,8 +220,8 @@ remains available later if wanted; nothing here forecloses it.
   was needed after every previous fix.
 - `dist/` is gitignored (generated, never edited by hand).
 
-**Standing rule from now on: after any change to app files, run `node build.js` and
-re-drag `dist/` to Netlify.** Source edits alone do not reach the phone.
+**Standing rule at the time: after any change to app files, run `node build.js` and
+re-drag `dist/` to Netlify.** (Replaced on 2026-12-30: pushing to `main` now publishes by itself.)
 
 **Migration warning for the owner:** data lives per web address. Anything saved under
 an old `http://<IP>:8000` address does **not** follow to the Netlify URL. Export a
@@ -287,14 +289,45 @@ parser swallowed the arrow text into the chat name, so an AI copying that style 
 broken headers. Those annotations are now `#` comment lines, which is the only legal way to annotate
 a script. Docs-only change; suite re-run at **39/39 passing**.
 
+## Live on GitHub Pages, and safe from a laptop reset (2026-12-30)
+
+The owner is factory-resetting the laptop and wants the app on the phone without it.
+
+- **App address (permanent): https://iamarijit83.github.io/kanha-chat-studio/**
+- **Project:** https://github.com/IamArijit83/kanha-chat-studio (public; `origin` points here). The
+  owner chose `IamArijit83`, the account this laptop is signed in to. The empty
+  `ArijitCodesGit/kanha-chat-studio` repo from August is no longer used.
+- **Whole project as a ZIP:** https://github.com/IamArijit83/kanha-chat-studio/archive/refs/heads/main.zip
+- **Publishing is automatic.** `.github/workflows/publish.yml` runs the tests, builds `dist/` and
+  publishes it on every push to `main`. Nothing needs dragging to Netlify any more.
+
+Fixed on the way:
+1. **The app could not have been installed.** Its only icon was an SVG, and the sibling app had already
+   hit "This app cannot be installed" on the owner's phone for that reason. Added PNG icons (192, 512,
+   maskable 512) rendered from the existing mark.
+2. **Updates could get stuck half old, half new.** GitHub Pages lets browsers reuse a file for 10
+   minutes, and `sw.js` was saving those reused files into the new version. It now always fetches fresh
+   ones. Reproduced with the old code, gone with the new.
+3. **Wrong button name.** The first-run notice and the README said "Export all data"; the button is
+   labelled "Backup now".
+
+Checked in desktop Chrome at phone size, against the live address: it is installable, saves all its files
+for offline use, imports the owner's real 3 August backup, and after a full browser restart with the
+internet cut off it opens with that data and plays a performance. A fresh clone and the ZIP both pass
+39/39 tests and build. **Not yet checked on the actual phone: that is T16.**
+
+**The owner's saved data is not on GitHub.** The only backup found is
+`kanha-chat-backup-2026-08-03.json` (3 characters, 3 chats, 1 script, 2 media files), in the laptop's
+Downloads folder. It has to be saved to the phone or Drive before the reset, then imported once at the
+new address. The laptop's own browser held nothing newer.
+
 ## Next
-1. Owner drags `dist/` to Netlify Drop, then re-tests on the phone from the new HTTPS
-   address (real install + true offline this time). Export/Import data across first.
+1. Owner: move that backup file off the laptop, install the app from the new address, import the backup,
+   then re-test T16 (airplane mode, open from the home screen).
 2. Set up Cast/Chat and run EP-S-0001 on the phone.
 3. Get the owner's report on the Settings tab check above, fix anything that's off.
-2. Then walk through: Scripts tab backup banner, Duplicate script button, Script stats/Cue sheet after Validate, Register Lint warnings on a real script, and the safe-zone overlay actually showing in Preview/countdown.
-3. Resume the GitHub Pages push whenever the owner is ready (see the hosting section above for exact resume steps) — this whole round's changes aren't pushed yet either, they only exist as local commits so far.
-4. Otherwise, available for bug reports, polish requests, or a future Phase 3 request whenever the owner wants it.
+4. Then walk through: Scripts tab backup banner, Duplicate script button, Script stats/Cue sheet after Validate, Register Lint warnings on a real script, and the safe-zone overlay actually showing in Preview/countdown.
+5. Otherwise, available for bug reports, polish requests, or a future Phase 3 request whenever the owner wants it.
 
 ## Open bugs
 - None known. Mid on-device-testing pass of the big feature round (see above) — pick up exactly there.
@@ -303,12 +336,13 @@ a script. Docs-only change; suite re-run at **39/39 passing**.
 
 **To resume this work in a brand new Claude Code session** (e.g. after shutting down and restarting the PC): just open Claude Code in this same project folder (`C:\Users\thear\Desktop\kanha-chat-studio`) and start talking — per this project's own `CLAUDE.md` rules, a new session reads `CLAUDE.md`, `SPEC.md`, and this file (`PROGRESS.md`) before doing anything, so it will already know exactly what's done, what's mid-test, and what's next without you having to re-explain anything. If it ever seems unsure, just say "read PROGRESS.md and continue from where we left off."
 
-**To run the app on the phone — the permanent way (Netlify, as of 2026-08-17):**
-Once `dist/` has been dropped on <https://app.netlify.com/drop>, the app lives at one
-fixed HTTPS address that works on any network with the laptop switched off. Open that
-address on the phone once, install it to the home screen, and it runs offline forever.
-**After any code change, run `node build.js` and re-drag `dist/` — otherwise the phone
-keeps the version it has.**
+**On a new or reset laptop:** install Claude Code and Git, sign in to GitHub as `IamArijit83`, and clone
+https://github.com/IamArijit83/kanha-chat-studio. Node.js is only needed to run `node tests.js` and
+`node build.js` on the laptop; GitHub runs both by itself on every push.
+
+**To run the app on the phone:** open https://iamarijit83.github.io/kanha-chat-studio/ in Chrome once,
+install it to the home screen, and it runs offline from then on, with no laptop. **After a code change, push
+to `main`.** On the phone, open the app with internet on, close it, and open it again to get the new version.
 
 **To run the app locally (only needed for quick laptop-side testing now):**
 1. `python -m http.server 8000` from inside the project folder — ask "start the server"
@@ -317,8 +351,8 @@ keeps the version it has.**
 3. Reaching it from the phone needs the laptop's current LAN IP, which **changes
    whenever it reconnects to Wi-Fi**. Ask "what's the current address for my phone?"
    Note this address gives you **no offline mode and no real PWA install** (plain HTTP
-   isn't a secure context), and each new IP is a separate data store. Use Netlify for
-   anything real.
+   isn't a secure context), and each new IP is a separate data store. Use the GitHub
+   Pages address for anything real.
 
 ## T1–T17 phone checklist (tick these off with the owner, one at a time)
 1. [x] T1 — A script with `[pasue 2]` (typo) fails Validate with the correct line number and a plain message. — confirmed 2026-07-31
@@ -336,10 +370,10 @@ keeps the version it has.**
 13. [x] T13 — Settings → Export, then Reset app, then Import the file back — everything is exactly as it was. — confirmed 2026-07-31
 14. [x] T14 — A long script (~100 messages) plays smoothly with no stutter. — confirmed 2026-07-31
 15. [x] T15 — Restart the same take 10 times in a row — no slowdown, no doubled-up sounds, no leftover bubbles from a previous run, no backwards timestamps, tick lifecycle correct on every run. — confirmed 2026-08-01, after the second (thorough) fix and a cache clear
-16. [ ] T16 — Install the app to the home screen, turn on airplane mode, open it from the home screen — it fully works. — **re-opened 2026-08-17.** Was marked confirmed 2026-07-31, but that test can't have passed for the stated reason: over plain-HTTP LAN the service worker never registered, so there was no offline cache and no real install (see "Phone independence" above). **Re-test once the app is on the Netlify HTTPS address.**
+16. [ ] T16 — Install the app to the home screen, turn on airplane mode, open it from the home screen — it fully works. — **re-opened 2026-08-17.** Was marked confirmed 2026-07-31, but that test can't have passed for the stated reason: over plain-HTTP LAN the service worker never registered, so there was no offline cache and no real install (see "Phone independence" above). **Re-test from https://iamarijit83.github.io/kanha-chat-studio/ (live since 2026-12-30).**
 17. [x] T17 — DevTools Network tab shows zero requests during normal use after the initial load. — confirmed 2026-07-31 (all requests to own local server, zero external domains)
 
-**16 of 17 confirmed. T16 re-opened 2026-08-17 — retest after the Netlify move.**
+**16 of 17 confirmed. T16 re-opened 2026-08-17 — ready to re-test at the new address.**
 
 ## Decisions log
 See `ASSUMPTIONS.md` for every default/judgment call made along the way.

@@ -2,27 +2,28 @@
 
 This app is a **puppet theater shaped like a chat app**. Nothing you do here is ever sent anywhere — there's no internet connection involved at all once the page has loaded. You write a script for a conversation, and the app "performs" it on screen: messages type themselves, ticks change, the other person "types...", sounds play — all so you can screen-record it with your phone for a video.
 
+**On your phone:** open **https://iamarijit83.github.io/kanha-chat-studio/** in Chrome and install it (section 1).
+
+**Everything in one file:** [download the whole project as a ZIP](https://github.com/IamArijit83/kanha-chat-studio/archive/refs/heads/main.zip) (section 2).
+
 ---
 
-## 1. Putting the app online (so your phone can open it) — free, ~5 steps
+## 1. Getting it on your phone
 
-You need somewhere for the app's files to "live" so your phone's Chrome browser can open them. **GitHub Pages** is a free way to do this.
+1. On your Android phone, open this address in **Chrome**: **https://iamarijit83.github.io/kanha-chat-studio/**
+2. Tap the **⋮** menu (top right of Chrome) → **Install app**. On some phones it says **Add to Home screen**: tap that, then **Install**.
+3. Open **Kanha Chat** from your home screen once while you still have internet.
 
-1. Go to **github.com** and make a free account if you don't have one.
-2. Click the **+** in the top right → **New repository**. Give it any name (e.g. `kanha-chat`). Leave it **Public**. Click **Create repository**.
-3. On the new repository page, click **"uploading an existing file"** (or drag-and-drop). Upload every file and folder from this project's folder (`index.html`, `styles.css`, `app.js`... the `js` folder, `icons` folder, `manifest.json`, `sw.js` — everything). Click **Commit changes**.
-4. In the repository, click **Settings** (top menu) → **Pages** (left sidebar). Under "Branch", choose **main** and folder **/ (root)**, then click **Save**.
-5. Wait about a minute, then refresh that Pages settings screen. It will show a green box with your app's address, like:
-   `https://yourusername.github.io/kanha-chat/`
+The whole app is now stored on your phone. It works in airplane mode, and it doesn't need the laptop at all.
 
-That address is your app, forever, for free. Open it on your phone's Chrome.
+**Already have characters and scripts at an older address?** Every web address keeps its own separate data. In the old one: **Settings → Backup now**, which saves a file. In the new one: **Settings → Import data** → pick that file.
 
-## 2. Installing it like a real app on your phone
+## 2. Where the app lives, updates, and the ZIP
 
-1. Open your app's address (from step 1) in **Chrome on your Android phone**.
-2. Tap the **⋮** menu (top right of Chrome) → **Install app** (or "Add to Home screen").
-3. Confirm. A "Kanha Chat" icon now appears on your home screen like any other app.
-4. Once you've opened it at least once, it keeps working **even in airplane mode** — nothing it does needs the internet.
+- **The address is free and permanent.** GitHub hosts it from the project at https://github.com/IamArijit83/kanha-chat-studio. It stays up as long as that project exists and stays **Public**.
+- **Updates publish themselves.** When a change is pushed to the project, GitHub runs the tests, and if they all pass, the new version is online a minute or two later. To get it on the phone: open the app with internet on, close it, then open it again. Your saved work isn't touched.
+- **The ZIP** ([download](https://github.com/IamArijit83/kanha-chat-studio/archive/refs/heads/main.zip)) is a full copy of the project: the app, the guides, the episode scripts and the tests. It's for safekeeping, or for carrying on work on a computer. A phone can't run the app from the ZIP; use the address in section 1 for that.
+- **New or reset laptop?** Install Claude Code, sign in to GitHub as **IamArijit83**, and tell Claude: *"Clone https://github.com/IamArijit83/kanha-chat-studio and read PROGRESS.md."* Everything needed to carry on is in there.
 
 ## 3. The recording workflow (how to actually make a video)
 
@@ -115,7 +116,7 @@ KANHA: नंबर तेरो है, कीमत तेरी नाही�
 
 Everything (your cast, chats, scripts, and any Media Bin files) lives only on this one device/browser, in its local storage — there is no cloud copy.
 
-- **To back up:** Settings → **Export all data**. This downloads one `.json` file (including your Media Bin files) — keep it somewhere safe (email it to yourself, save it to Google Drive, etc.). If you've uploaded a lot of audio/photos this file can get large — you'll see a warning if so.
+- **To back up:** Settings → **Backup now**. This downloads one `.json` file (including your Media Bin files) — keep it somewhere safe (email it to yourself, save it to Google Drive, etc.). If you've uploaded a lot of audio/photos this file can get large — you'll see a warning if so.
 - **To restore** (e.g. on a new phone, or after clearing browser data): Settings → **Import data** → choose that `.json` file. It replaces everything currently in the app with the backup's contents.
 - **Reset app** (Settings, bottom) wipes everything on this device. It asks you to confirm twice because it can't be undone — export a backup first if there's any doubt.
 

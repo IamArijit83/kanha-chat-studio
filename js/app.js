@@ -119,7 +119,7 @@ KC.App = (function () {
     KC.UI.openSheet(
       '<div class="sheet-header"><h2>Where your data lives</h2></div>' +
       '<p style="font-size:0.9rem;color:var(--kc-studio-fg-dim);">Everything you create here — Cast, Chats, Scripts, and any Media Bin files — is saved only on <b>this device</b>, inside <b>this browser</b>, tied to the exact web address you opened. It never leaves your device on its own.</p>' +
-      '<p style="font-size:0.9rem;color:var(--kc-studio-fg-dim);">If you ever move to a new address (a new hosting link, a different browser, or a new phone), your data won\'t automatically follow. Use <b>Settings → Export all data</b> first, then <b>Import data</b> on the new one.</p>' +
+      '<p style="font-size:0.9rem;color:var(--kc-studio-fg-dim);">If you ever move to a new address (a new hosting link, a different browser, or a new phone), your data won\'t automatically follow. Use <b>Settings → Backup now</b> first, then <b>Import data</b> on the new one.</p>' +
       '<div class="sheet-actions"><span></span><button class="btn" data-act="ok">Got it</button></div>',
       {
         centered: true, persistent: true,
