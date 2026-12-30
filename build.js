@@ -1,5 +1,6 @@
-// Builds dist/ — the exact folder to drag onto Netlify Drop.
-// Run: node build.js
+// Builds dist/ — the exact folder that goes online.
+// GitHub runs this by itself on every push (.github/workflows/publish.yml).
+// By hand: node build.js
 //
 // Two jobs:
 //   1. Copy only the app files (no docs, no tests, no .git) into dist/.
@@ -21,6 +22,9 @@ const FILES = [
   'manifest.json',
   'sw.js',
   'icons/icon.svg',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'icons/icon-maskable-512.png',
   'js/icons.js',
   'js/storage.js',
   'js/parser.js',
@@ -82,5 +86,4 @@ fs.writeFileSync(swPath, swOut);
 const bytes = FILES.reduce((n, rel) => n + fs.statSync(path.join(DIST, rel)).size, 0);
 console.log('Built dist/  —  ' + FILES.length + ' files, ' + (bytes / 1024).toFixed(0) + ' KB');
 console.log('Cache version: kanha-chat-' + version);
-console.log('\nDrag this folder onto https://app.netlify.com/drop :');
-console.log('  ' + DIST);
+console.log('Folder: ' + DIST);

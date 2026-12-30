@@ -5,6 +5,9 @@ const PRECACHE_FILES = [
   './styles.css',
   './manifest.json',
   './icons/icon.svg',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/icon-maskable-512.png',
   './js/icons.js',
   './js/storage.js',
   './js/parser.js',
@@ -20,9 +23,13 @@ const PRECACHE_FILES = [
   './js/app.js'
 ];
 
+// 'reload' skips the browser's own short-term cache. GitHub Pages lets browsers reuse a
+// file for 10 minutes, so without this an update could lock in a mix of old and new files.
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_FILES)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(PRECACHE_FILES.map((url) => new Request(url, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
   );
 });
 
